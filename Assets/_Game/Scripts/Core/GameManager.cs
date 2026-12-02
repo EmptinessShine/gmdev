@@ -23,6 +23,13 @@ namespace TD.Core
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatic() => Instance = null;
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void ConfigureFrameRate()
+        {
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = 240;
+        }
+
         [SerializeField] private GameConfig config;
         [SerializeField] private LevelLoader levelLoader;
 
@@ -30,16 +37,22 @@ namespace TD.Core
         public LevelData ActiveLevel { get; private set; }
         public int Gold { get; private set; }
         public int BaseHp { get; private set; }
+        public int Score { get; private set; }
         public int RemainingEnemies { get; private set; }
         public int CurrentWave { get; private set; }
         public int TotalWaves { get; private set; }
         public GameState State { get; private set; }
+        public bool IsUpgradePaused { get; private set; }
+        public bool IsAnyPauseActive => State == GameState.Paused || IsUpgradePaused;
+        public float SpeedMultiplier { get; private set; } = 1f;
 
         public event Action<int> OnGoldChanged;
         public event Action<int> OnBaseHpChanged;
+        public event Action<int> OnScoreChanged;
         public event Action<int> OnEnemiesChanged;
         public event Action<int, int> OnWaveChanged;
         public event Action<GameState> OnStateChanged;
+        public event Action<float> OnSpeedChanged;
 
         private void Awake()
         {
@@ -58,15 +71,11 @@ namespace TD.Core
             State = GameState.Playing;
         }
 
-        private void OnDisable()
-        {
-            Time.timeScale = 1f;
-        }
-
         private void OnDestroy()
         {
             if (Instance == this)
             {
+                Time.timeScale = 1f;
                 Instance = null;
             }
         }
@@ -107,6 +116,13 @@ namespace TD.Core
             OnGoldChanged?.Invoke(Gold);
         }
 
+        public void AddScore(int points)
+        {
+            if (points <= 0) return;
+            Score += points;
+            OnScoreChanged?.Invoke(Score);
+        }
+
         public void DamageBase(int damage)
         {
             if (State != GameState.Playing || damage <= 0)
@@ -140,6 +156,7 @@ namespace TD.Core
                 {
                     int idx = ActiveLevel != null ? ActiveLevel.levelIndex : 0;
                     SaveManager.Instance.RecordLevelWin(idx, BaseHp);
+                    SaveManager.Instance.RecordScore(Score);
                 }
                 SetState(GameState.Won);
             }
@@ -154,15 +171,13 @@ namespace TD.Core
         {
             if (!HasNextLevel) return;
             SaveManager.Instance.SelectedLevelIndex = ActiveLevel.levelIndex + 1;
-            Time.timeScale = 1f;
-            AudioManager.Instance?.SetPaused(false);
+            ResetTimeForSceneChange();
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
 
         public void ReturnToMenu()
         {
-            Time.timeScale = 1f;
-            AudioManager.Instance?.SetPaused(false);
+            ResetTimeForSceneChange();
             SceneManager.LoadScene("MainMenu");
         }
 
@@ -170,23 +185,55 @@ namespace TD.Core
         {
             if (State == GameState.Playing)
             {
-                Time.timeScale = 0f;
                 SetState(GameState.Paused);
                 AudioManager.Instance?.SetPaused(true);
             }
             else if (State == GameState.Paused)
             {
-                Time.timeScale = 1f;
                 SetState(GameState.Playing);
                 AudioManager.Instance?.SetPaused(false);
             }
         }
 
+        public void SetUpgradePause(bool paused)
+        {
+            if (State != GameState.Playing && State != GameState.Paused) return;
+            if (IsUpgradePaused == paused) return;
+
+            IsUpgradePaused = paused;
+            RestoreGameplayTimeScale();
+        }
+
+        public void ToggleGameSpeed()
+        {
+            SpeedMultiplier = SpeedMultiplier == 1f ? 2f : 1f;
+            if (State == GameState.Playing && !IsAnyPauseActive)
+            {
+                RestoreGameplayTimeScale();
+            }
+            OnSpeedChanged?.Invoke(SpeedMultiplier);
+        }
+
+        public void RestoreGameplayTimeScale()
+        {
+            if (State == GameState.Playing || IsAnyPauseActive)
+            {
+                Time.timeScale = IsAnyPauseActive ? 0f : SpeedMultiplier;
+            }
+        }
+
         public void RestartLevel()
         {
+            ResetTimeForSceneChange();
+            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        }
+
+        private void ResetTimeForSceneChange()
+        {
+            IsUpgradePaused = false;
+            SpeedMultiplier = 1f;
             Time.timeScale = 1f;
             AudioManager.Instance?.SetPaused(false);
-            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
 
         private void SetState(GameState newState)
@@ -197,6 +244,15 @@ namespace TD.Core
             }
 
             State = newState;
+            if (State == GameState.Playing || State == GameState.Paused)
+            {
+                RestoreGameplayTimeScale();
+            }
+            else
+            {
+                IsUpgradePaused = false;
+                Time.timeScale = 1f;
+            }
             if (State == GameState.Won)
             {
                 AudioManager.Instance?.PlayWin();

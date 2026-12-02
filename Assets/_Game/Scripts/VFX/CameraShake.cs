@@ -3,16 +3,19 @@ using TD.Core;
 
 namespace TD.VFX
 {
+    [DefaultExecutionOrder(-1)]
     public class CameraShake : MonoBehaviour
     {
-        private Vector3 baseLocalPosition;
+        private bool hasCameraFollow;
         private float remainingTime;
         private float totalDuration;
         private float currentIntensity;
 
-        private void Awake()
+        public Vector3 CurrentOffset { get; private set; }
+
+        private void Start()
         {
-            baseLocalPosition = transform.localPosition;
+            hasCameraFollow = GetComponent<CameraFollow>() != null;
         }
 
         public void Shake(float intensity, float duration)
@@ -27,22 +30,18 @@ namespace TD.VFX
         {
             remainingTime = 0f;
             currentIntensity = 0f;
-            transform.localPosition = baseLocalPosition;
+            SetOffset(Vector3.zero);
         }
 
         private void LateUpdate()
         {
-            if (GameManager.Instance != null && GameManager.Instance.State == GameState.Paused)
+            if (GameManager.Instance != null && GameManager.Instance.IsAnyPauseActive)
             {
-                transform.localPosition = baseLocalPosition;
+                SetOffset(Vector3.zero);
                 return;
             }
 
-            if (remainingTime <= 0f)
-            {
-                transform.localPosition = baseLocalPosition;
-                return;
-            }
+            if (remainingTime <= 0f) return;
 
             remainingTime -= Time.unscaledDeltaTime;
             if (remainingTime <= 0f)
@@ -53,12 +52,21 @@ namespace TD.VFX
 
             float damper = Mathf.Clamp01(remainingTime / totalDuration);
             Vector2 offset = Random.insideUnitCircle * (currentIntensity * damper);
-            transform.localPosition = baseLocalPosition + new Vector3(offset.x, offset.y, 0f);
+            SetOffset(new Vector3(offset.x, offset.y, 0f));
+        }
+
+        private void SetOffset(Vector3 offset)
+        {
+            if (!hasCameraFollow && !CurrentOffset.Equals(offset))
+            {
+                transform.localPosition += offset - CurrentOffset;
+            }
+            CurrentOffset = offset;
         }
 
         private void OnDisable()
         {
-            transform.localPosition = baseLocalPosition;
+            StopShake();
         }
     }
 }

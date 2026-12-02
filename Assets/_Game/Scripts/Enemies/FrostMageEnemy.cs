@@ -1,5 +1,6 @@
-using UnityEngine;
+using TD.Core;
 using TD.Towers;
+using UnityEngine;
 
 namespace TD.Enemies
 {
@@ -24,6 +25,8 @@ namespace TD.Enemies
         private float stateTimer;
         private float castCooldownTimer;
         private Tower targetTower;
+        private bool castingAtHero;
+        private BarricadeWall targetWall;
 
         public override void Initialize(Transform targetBase)
         {
@@ -32,6 +35,8 @@ namespace TD.Enemies
             stateTimer = 0f;
             castCooldownTimer = 0f;
             targetTower = null;
+            castingAtHero = false;
+            targetWall = null;
             if (telegraphBeam != null) telegraphBeam.enabled = false;
         }
 
@@ -50,30 +55,49 @@ namespace TD.Enemies
                     if (visibleTower != null)
                     {
                         targetTower = visibleTower;
-                        StopMovement();
-                        stateTimer = data.abilityWindUpDuration;
-                        if (telegraphBeam != null) telegraphBeam.enabled = true;
-                        TriggerWindUpFeedback(1.45f);
-                        state = MageState.CastWindUp;
+                        castingAtHero = false;
+                        StartCastWindUp();
+                    }
+                    else if (CanCastAtHero())
+                    {
+                        targetTower = null;
+                        castingAtHero = true;
+                        StartCastWindUp();
+                    }
+                    else if (TryApproachBlockedWall(out BarricadeWall wall))
+                    {
+                        if (wall != null && IsOnScreen())
+                        {
+                            targetWall = wall;
+                            FacePosition(wall.transform.position);
+                            StartAttackWindUp();
+                        }
                     }
                     else if (IsInBaseAttackRange() && IsOnScreen())
                     {
-                        StopMovement();
-                        stateTimer = data.attackWindUpDuration;
-                        TriggerWindUpFeedback(1.05f);
-                        state = MageState.AttackWindUp;
+                        targetWall = null;
+                        StartAttackWindUp();
                     }
                     break;
 
                 case MageState.CastWindUp:
-                    if (targetTower == null)
+                    if (!castingAtHero && targetTower == null)
                     {
                         CancelCast();
                         break;
                     }
 
-                    RotateToward(targetTower.transform.position);
-                    UpdateBeam(targetTower.transform.position);
+                    if (castingAtHero && (PlayerController.Instance == null || !PlayerController.Instance.IsAlive))
+                    {
+                        CancelCast();
+                        break;
+                    }
+
+                    Vector3 castTargetPos = castingAtHero
+                        ? PlayerController.Instance.transform.position
+                        : targetTower.transform.position;
+                    RotateToward(castTargetPos);
+                    UpdateBeam(castTargetPos);
                     SetVisualPulse(1f + 0.18f * Mathf.Abs(Mathf.Sin(Time.time * 20f)));
                     stateTimer -= Time.deltaTime;
                     if (stateTimer <= 0f)
@@ -85,7 +109,15 @@ namespace TD.Enemies
                 case MageState.CastFreeze:
                     SetVisualPulse(1f);
                     if (telegraphBeam != null) telegraphBeam.enabled = false;
-                    if (targetTower != null)
+                    if (castingAtHero)
+                    {
+                        if (IsHeroInRange(data.detectRange + 1f))
+                        {
+                            DamageHero();
+                        }
+                        castingAtHero = false;
+                    }
+                    else if (targetTower != null)
                     {
                         targetTower.ApplyFreeze(data.freezeDuration);
                     }
@@ -105,7 +137,15 @@ namespace TD.Enemies
 
                 case MageState.AttackBase:
                     SetVisualPulse(1f);
-                    DealBaseDamage();
+                    if (targetWall != null && targetWall.IsAlive)
+                    {
+                        targetWall.TakeDamage(data.baseDamage * data.wallDamageMultiplier);
+                        targetWall = null;
+                    }
+                    else
+                    {
+                        DealBaseDamage();
+                    }
                     stateTimer = data.attackCooldown;
                     state = MageState.Cooldown;
                     break;
@@ -120,6 +160,33 @@ namespace TD.Enemies
             }
         }
 
+        private void StartCastWindUp()
+        {
+            StopMovement();
+            stateTimer = data.abilityWindUpDuration;
+            if (telegraphBeam != null) telegraphBeam.enabled = true;
+            TriggerWindUpFeedback(1.45f);
+            state = MageState.CastWindUp;
+        }
+
+        private void StartAttackWindUp()
+        {
+            StopMovement();
+            stateTimer = data.attackWindUpDuration;
+            TriggerWindUpFeedback(1.05f);
+            state = MageState.AttackWindUp;
+        }
+
+        private bool CanCastAtHero()
+        {
+            if (!IsOnScreen() || castCooldownTimer > 0f || !IsHeroInRange(data.detectRange))
+            {
+                return false;
+            }
+
+            return HasSightConeAndLoS(PlayerController.Instance.transform.position);
+        }
+
         private Tower FindVisibleTower()
         {
             if (!IsOnScreen() || castCooldownTimer > 0f)
@@ -130,7 +197,6 @@ namespace TD.Enemies
             Collider[] hits = Physics.OverlapSphere(transform.position, data.detectRange, towerLayer);
             Tower best = null;
             float bestSqrDist = float.MaxValue;
-            Vector3 eyeOrigin = transform.position + Vector3.up * 0.8f;
 
             for (int i = 0; i < hits.Length; i++)
             {
@@ -140,27 +206,13 @@ namespace TD.Enemies
                     continue;
                 }
 
+                if (!HasSightConeAndLoS(tower.transform.position))
+                {
+                    continue;
+                }
+
                 Vector3 flatDir = tower.transform.position - transform.position;
                 flatDir.y = 0f;
-                if (flatDir.sqrMagnitude < 0.001f)
-                {
-                    continue;
-                }
-
-                if (Vector3.Angle(transform.forward, flatDir) > data.detectHalfAngle)
-                {
-                    continue;
-                }
-
-                Vector3 targetPos = tower.transform.position + Vector3.up * 0.6f;
-                Vector3 losDir = targetPos - eyeOrigin;
-                float losDist = losDir.magnitude;
-
-                if (Physics.Raycast(eyeOrigin, losDir / losDist, losDist, wallLayer))
-                {
-                    continue;
-                }
-
                 if (flatDir.sqrMagnitude < bestSqrDist)
                 {
                     bestSqrDist = flatDir.sqrMagnitude;
@@ -169,6 +221,22 @@ namespace TD.Enemies
             }
 
             return best;
+        }
+
+        private bool HasSightConeAndLoS(Vector3 targetWorldPos)
+        {
+            Vector3 flatDir = targetWorldPos - transform.position;
+            flatDir.y = 0f;
+            if (flatDir.sqrMagnitude < 0.001f || Vector3.Angle(transform.forward, flatDir) > data.detectHalfAngle)
+            {
+                return false;
+            }
+
+            Vector3 eyeOrigin = transform.position + Vector3.up * 0.8f;
+            Vector3 targetPos = targetWorldPos + Vector3.up * 0.6f;
+            Vector3 losDir = targetPos - eyeOrigin;
+            float losDist = losDir.magnitude;
+            return !Physics.Raycast(eyeOrigin, losDir / losDist, losDist, wallLayer);
         }
 
         private void RotateToward(Vector3 worldPos)

@@ -13,6 +13,8 @@ namespace TD.Data
         public int baseDamage = 2;
         public float attackRange = 1.5f;
         public float attackCooldown = 1.2f;
+        public float wallDamageMultiplier = 12f;
+        public int heroHitDamage = 1;
 
         [Header("A10 Wind-Up & Abilities")]
         public float attackWindUpDuration = 0.5f;

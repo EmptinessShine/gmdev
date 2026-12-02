@@ -8,6 +8,8 @@ namespace TD.Save
     {
         public int unlockedLevelCount = 1;
         public int[] bestBaseHp;
+        public int[] bestStars;
+        public int bestScore;
         public float masterVolume = 1f;
         public float musicVolume = 0.8f;
         public float sfxVolume = 1f;
@@ -19,6 +21,7 @@ namespace TD.Save
             {
                 unlockedLevelCount = 1,
                 bestBaseHp = new int[Mathf.Max(1, levelCount)],
+                bestStars = new int[Mathf.Max(1, levelCount)],
                 masterVolume = 1f,
                 musicVolume = 0.8f,
                 sfxVolume = 1f,

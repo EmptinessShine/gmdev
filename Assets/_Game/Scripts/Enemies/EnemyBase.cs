@@ -4,6 +4,7 @@ using UnityEngine.AI;
 using TD.Audio;
 using TD.Core;
 using TD.Data;
+using TD.Towers;
 using TD.UI;
 using TD.VFX;
 
@@ -32,6 +33,7 @@ namespace TD.Enemies
 
         public bool IsDead { get; private set; }
         public float DistanceTraveled { get; private set; }
+        public float CurrentHp => currentHp;
         public EnemyData Data => data;
 
         public event Action<EnemyBase> OnDied;
@@ -144,12 +146,69 @@ namespace TD.Enemies
         protected void MoveToBase()
         {
             if (baseTarget == null || !agent.isOnNavMesh) return;
+            MoveToPosition(baseTarget.position);
+        }
+
+        protected void MoveToPosition(Vector3 targetPosition)
+        {
+            if (!agent.isOnNavMesh) return;
             agent.isStopped = false;
             if (!agent.hasPath ||
                 agent.pathStatus != NavMeshPathStatus.PathComplete ||
-                (agent.destination - baseTarget.position).sqrMagnitude > 0.25f)
+                (agent.destination - targetPosition).sqrMagnitude > 0.25f)
             {
-                agent.SetDestination(baseTarget.position);
+                agent.SetDestination(targetPosition);
+            }
+        }
+
+        protected bool IsHeroInRange(float range)
+        {
+            if (PlayerController.Instance == null || !PlayerController.Instance.IsAlive) return false;
+            Vector3 diff = PlayerController.Instance.transform.position - transform.position;
+            diff.y = 0f;
+            return diff.sqrMagnitude <= range * range;
+        }
+
+        protected void DamageHero()
+        {
+            if (PlayerController.Instance == null || !PlayerController.Instance.IsAlive || data == null) return;
+            PlayerController.Instance.TakeDamage(Mathf.Max(1, data.heroHitDamage));
+        }
+
+        protected BarricadeWall FindBlockingWall()
+        {
+            if (data == null) return null;
+            return BarricadeWall.FindNearestWallInRange(transform.position, data.attackRange + 0.35f);
+        }
+
+        protected bool TryApproachBlockedWall(out BarricadeWall meleeWall)
+        {
+            meleeWall = FindBlockingWall();
+            if (meleeWall != null)
+            {
+                return true;
+            }
+
+            if (agent != null && agent.isOnNavMesh && agent.hasPath && agent.pathStatus != NavMeshPathStatus.PathComplete)
+            {
+                BarricadeWall distantWall = BarricadeWall.FindNearestWallInRange(transform.position, 10f);
+                if (distantWall != null)
+                {
+                    MoveToPosition(distantWall.GetClosestPoint(transform.position));
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        protected void FacePosition(Vector3 worldPos)
+        {
+            Vector3 dir = worldPos - transform.position;
+            dir.y = 0f;
+            if (dir.sqrMagnitude > 0.001f)
+            {
+                transform.rotation = Quaternion.LookRotation(dir);
             }
         }
 
@@ -262,6 +321,7 @@ namespace TD.Enemies
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.AddGold(data.goldReward);
+                GameManager.Instance.AddScore(data.goldReward * 10);
                 GameManager.Instance.NotifyEnemyDefeated();
             }
 

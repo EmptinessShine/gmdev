@@ -17,6 +17,8 @@ flowchart TD
         ED["EnemyData"]
         WS["WaveSetData"]
         LD["LevelData (3 уровня)"]
+        PD["PlayerData"]
+        BD["BuildingData"]
     end
 
     subgraph Core["Gameplay Core"]
@@ -24,13 +26,16 @@ flowchart TD
         GM["GameManager (Gold, BaseHP, GameState)"]
         SS["SlotSelector (New Input System)"]
         BS["BuildSlot (Build / Upgrade / Sell)"]
+        PC["PlayerController (инженер)"]
+        CF["CameraFollow"]
     end
 
     subgraph Combat["Towers & Enemies (FSM)"]
-        TW["Tower (First-target, LevelVisuals 1..3)"]
+        TW["Tower (First / Strongest / Closest)"]
         PR["Projectile (урон + замедление)"]
         RI["RangeIndicator (круг радиуса)"]
-        WSP["WaveSpawner"]
+        WSP["WaveSpawner (досрочный вызов)"]
+        BLD["DrillBuilding / PowerPlantBuilding / BarricadeWall"]
         EB["EnemyBase (NavMeshAgent + HP + Slow)"]
         RE["RunnerEnemy"]
         TE["TankEnemy"]
@@ -52,10 +57,17 @@ flowchart TD
     GC --> GM
     TD --> TW
     ED --> EB
+    PD --> PC
+    BD --> BLD
 
     LL --> GM
     SS --> BS
     BS --> TW
+    BS --> BLD
+    PC --> BLD
+    PC --> TW
+    PC --> CF
+    CS --> CF
     TW --> PR
     TW --> RI
     WSP --> EB
@@ -72,10 +84,11 @@ flowchart TD
     JM --> CS
     JM --> HS
     GM --> HUD
+    WSP --> HUD
     BS --> HUD
 ```
 
-## Таблица Runtime-скриптов (`26` скриптов)
+## Runtime-скрипты
 
 | Папка | Скрипт | Роль |
 |---|---|---|
@@ -83,28 +96,40 @@ flowchart TD
 | `Data` | `TowerData` | Уровни башен `1→2→3` (стоимость, урон, скорость, радиус, slow, масштаб) |
 | `Data` | `EnemyData` | Параметры врагов (HP, скорость, награда, wind-up, щит, конус обзора Мага) |
 | `Data` | `WaveSetData` | Набор волн уровня (`WaveDefinition[]` и `WaveEntry[]`) |
-| `Data` | `LevelData` | Описание уровня (стены, слоты, спавн, база, цвет пола, волны) |
-| `Save` | `SaveData` | Сериализуемая структура `save.json` (уровни, Best HP, громкость, Juice) |
-| `Save` | `SaveManager` | Чтение/запись `save.json` через `JsonUtility` + `try/catch`, сброс прогресса |
+| `Data` | `LevelData` | Стены, строительные и рудные слоты, спавн, база, волны |
+| `Data` | `PlayerData`, `BuildingData` | Параметры инженера и его ауры, стоимость и уровни построек |
+| `Save` | `SaveData` | Сериализуемая структура `save.json` (уровни, лучший HP базы, звёзды, громкость, Juice) |
+| `Save` | `SaveManager` | Чтение и запись `save.json`, разблокировка уровней, расчёт и хранение лучших звёзд |
 | `Audio` | `AudioManager` | `AudioMixer` (dB `Log10*20`), снапшоты `Normal/Paused`, кроссфейд, пул SFX |
-| `Core` | `GameManager` | Золото, HP базы, пауза, победа/поражение, переходы между сценами |
+| `Core` | `GameManager` | Руда, HP базы, скорость 1x/2x, игровая пауза и пауза улучшения, результаты уровня |
 | `Core` | `LevelLoader` | Динамическая сборка геометрии уровня и пересчет `NavMeshSurface` |
-| `Core` | `BuildSlot` | Слот строительства: `TryBuild`, `TryUpgrade`, `TrySell` (70%), подсветка |
+| `Core` | `BuildSlot` | Башни и постройки на обычных и рудных слотах, улучшение и продажа |
+| `Core` | `PlayerController`, `CameraFollow` | Ввод, рывок, бластер, возрождение, аура ремонта и оттаивания, сопровождение камеры |
 | `Core` | `SlotSelector` | Клик/тач через `Pointer.current` + `EventSystem.RaycastAll` |
-| `Towers` | `Tower` | Поиск лидера (`First`), поворот башни, стрельба, `levelVisuals`, заморозка |
+| `Towers` | `Tower` | Режимы `First` / `Strongest` / `Closest`, стрельба, уровни модели и заморозка |
+| `Towers` | `BuildingBase`, `DrillBuilding`, `PowerPlantBuilding`, `BarricadeWall` | Добыча руды, ускорение в радиусе, баррикада и ручной ремонт |
 | `Towers` | `Projectile` | Полет к цели, нанесение урона и замедления |
 | `Towers` | `RangeIndicator` | Отрисовка точного мирового радиуса атаки через `LineRenderer` |
 | `Enemies` | `EnemyBase` | Базовый класс на `NavMeshAgent`, HP, замедление, `DistanceTraveled`, события |
 | `Enemies` | `RunnerEnemy` | FSM 4 состояния: `Move → WindUp (0.5с) → Attack → Cooldown` |
 | `Enemies` | `TankEnemy` | FSM 6 состояний: `ShieldWindUp (0.5с) → ShieldedMove (3с, -70% урона)` |
 | `Enemies` | `FrostMageEnemy` | FSM 6 состояний: радиус + угол `±60°` + `Raycast` (стены) + экран → Freeze `0.8с` |
-| `Enemies` | `WaveSpawner` | Поочередный спавн волн с паузами между волнами |
+| `Enemies` | `WaveSpawner` | Спавн волн, таймер между волнами, досрочный вызов с бонусом руды |
 | `VFX` | `JuiceManager` | Управление 6 префабами частиц, `Volume`, `CameraShake`, `HitStop`, тумблером |
 | `VFX` | `HitFlash` | Белая вспышка при уроне через `MaterialPropertyBlock` (`SG_HitFlash`) |
-| `VFX` | `CameraShake` | Затухающая тряска камеры на `unscaledDeltaTime` с восстановлением в `OnDisable` |
-| `VFX` | `HitStop` | Микро-пауза `0.05 с` (`Time.timeScale = 0.05`) с безопасным сбросом и учетом паузы |
-| `UI` | `MainMenuUI`, `AudioSettingsUI` | Выбор уровня (открыто/закрыто), подтверждение сброса, слайдеры громкости |
-| `UI` | `HudUI`, `BuildPanelUI`, `DamagePopup`, `EnemyHealthBar`, `FpsCounterUI` | HUD, статы башни при клике, всплывающий урон, HP-бары, тумблер Juice, FPS |
+| `VFX` | `CameraShake` | Затухающее смещение на `unscaledDeltaTime`, которое добавляет `CameraFollow` |
+| `VFX` | `HitStop` | Микропауза с учётом игровых пауз и восстановлением выбранной скорости через `GameManager` |
+| `UI` | `MainMenuUI`, `AudioSettingsUI` | Выбор уровня, лучшие звёзды, подтверждение сброса, слайдеры громкости |
+| `UI` | `HudUI`, `BuildPanelUI` | Скорость, волны, сводка победы, выбор постройки, режим цели и ручной ремонт |
+| `UI` | `SafeAreaPanel`, `VirtualJoystick`, `HoldActionButton`, `UpgradePreviewModalUI` | Safe area, мобильное управление и окно улучшения с 3D-превью |
+| `UI` | `DamagePopup`, `EnemyHealthBar`, `FpsCounterUI` | Всплывающий урон, HP врагов и счётчик FPS |
+
+## Editor (CoreCraft)
+
+- `Stage7CoreCraftHeroSetup` готовит меню, мобильный HUD и героя.
+- `Stage8CoreCraftStep3Setup` добавляет здания, рудные слоты и окно улучшения.
+- `Stage9CanyonEnvironmentSetup` настраивает каньон, NavMesh, резервный `SaveManager` и мобильный джойстик.
+- `Stage10CoreCraftPolishSetup` привязывает новые поля `HudUI` и `BuildPanelUI`, сохраняет дефолты ауры в `PlayerData.asset` и обе сцены.
 
 ## Соответствие требованиям курса (A10–A13)
 - **A10:** `EnemyBase` + 3 наследника (`RunnerEnemy`, `TankEnemy`, `FrostMageEnemy`), FSM 4–6 состояний, `Physics.Raycast` по слою `Wall` + угол + `IsOnScreen()`, `NavMeshAgent`, видимый и слышимый wind-up `0.5–0.7 с`.

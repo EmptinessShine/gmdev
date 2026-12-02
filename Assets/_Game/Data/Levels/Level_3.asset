@@ -35,4 +35,8 @@ MonoBehaviour:
   - {x: 1.3, y: 0, z: -1.6}
   - {x: 3.9, y: 0, z: -2}
   - {x: 6.5, y: 0, z: 1}
+  - {x: -2.6, y: 0, z: 0}
+  - {x: 2.6, y: 0, z: 0}
+  oreNodePositions:
+  - {x: 7.5, y: 0, z: -4.8}
   waveSet: {fileID: 11400000, guid: e4d9a1168323f1f459c3f7cf06348a8b, type: 2}

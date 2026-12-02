@@ -10,8 +10,9 @@ namespace TD.VFX
 
         public void Trigger(float duration)
         {
-            if (duration <= 0f) return;
-            if (GameManager.Instance != null && GameManager.Instance.State != GameState.Playing) return;
+            if (duration <= 0f || !isActiveAndEnabled) return;
+            GameManager gameManager = GameManager.Instance;
+            if (gameManager != null && (gameManager.State != GameState.Playing || gameManager.IsAnyPauseActive)) return;
 
             isActive = true;
             remainingRealtime = Mathf.Max(remainingRealtime, duration);
@@ -22,7 +23,8 @@ namespace TD.VFX
         {
             if (!isActive) return;
 
-            if (GameManager.Instance != null && GameManager.Instance.State == GameState.Paused)
+            GameManager gameManager = GameManager.Instance;
+            if (gameManager != null && gameManager.IsAnyPauseActive)
             {
                 isActive = false;
                 remainingRealtime = 0f;
@@ -32,18 +34,11 @@ namespace TD.VFX
             remainingRealtime -= Time.unscaledDeltaTime;
             if (remainingRealtime <= 0f)
             {
-                isActive = false;
-                remainingRealtime = 0f;
-                Time.timeScale = 1f;
+                RestoreIfActive();
             }
         }
 
         private void OnDisable()
-        {
-            RestoreIfActive();
-        }
-
-        private void OnDestroy()
         {
             RestoreIfActive();
         }
@@ -53,7 +48,12 @@ namespace TD.VFX
             if (!isActive) return;
             isActive = false;
             remainingRealtime = 0f;
-            if (GameManager.Instance == null || GameManager.Instance.State != GameState.Paused)
+            GameManager gameManager = GameManager.Instance;
+            if (gameManager != null)
+            {
+                gameManager.RestoreGameplayTimeScale();
+            }
+            else
             {
                 Time.timeScale = 1f;
             }

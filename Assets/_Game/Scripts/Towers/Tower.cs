@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using TD.Audio;
 using TD.Core;
@@ -8,8 +9,21 @@ using TD.VFX;
 
 namespace TD.Towers
 {
+    public enum TowerTargetMode
+    {
+        First,
+        Strongest,
+        Closest
+    }
+
     public class Tower : MonoBehaviour
     {
+        private static readonly List<Tower> ActiveTowers = new List<Tower>();
+        private static readonly Collider[] OverlapBuffer = new Collider[64];
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatic() => ActiveTowers.Clear();
+
         [SerializeField] private LayerMask enemyLayer;
         [SerializeField] private Transform turretHead;
         [SerializeField] private Transform firePoint;
@@ -28,15 +42,30 @@ namespace TD.Towers
         public TowerLevelStats CurrentStats => Data.GetLevel(LevelIndex);
         public bool CanUpgrade => Data != null && LevelIndex + 1 < Data.MaxLevel;
         public bool IsFrozen => freezeTimer > 0f;
+        public TowerTargetMode TargetMode { get; private set; } = TowerTargetMode.First;
 
         public event Action OnFired;
         public event Action<float> OnFrozen;
+
+        private void OnEnable()
+        {
+            if (!ActiveTowers.Contains(this))
+            {
+                ActiveTowers.Add(this);
+            }
+        }
+
+        private void OnDisable()
+        {
+            ActiveTowers.Remove(this);
+        }
 
         public void Initialize(TowerData towerData)
         {
             Data = towerData;
             LevelIndex = 0;
             TotalInvestedGold = CurrentStats.cost;
+            TargetMode = TowerTargetMode.First;
             fireCooldown = 0f;
             freezeTimer = 0f;
             if (frozenVisual != null) frozenVisual.SetActive(false);
@@ -83,6 +112,26 @@ namespace TD.Towers
             }
         }
 
+        public void SetPreviewLevel(TowerData towerData, int levelIndex)
+        {
+            Data = towerData;
+            LevelIndex = Mathf.Clamp(levelIndex, 0, towerData != null && towerData.levels != null ? towerData.levels.Length - 1 : 0);
+            ApplyLevelVisual();
+            if (rangeIndicator != null) rangeIndicator.Hide();
+            if (frozenVisual != null) frozenVisual.SetActive(false);
+        }
+
+        public TowerTargetMode CycleTargetMode()
+        {
+            TargetMode = TargetMode switch
+            {
+                TowerTargetMode.First => TowerTargetMode.Strongest,
+                TowerTargetMode.Strongest => TowerTargetMode.Closest,
+                _ => TowerTargetMode.First
+            };
+            return TargetMode;
+        }
+
         public void ApplyFreeze(float duration)
         {
             if (duration <= 0f)
@@ -95,6 +144,46 @@ namespace TD.Towers
             AudioManager.Instance?.PlayFreeze();
             JuiceManager.Instance?.PlayFreeze(transform.position + Vector3.up * 0.8f);
             OnFrozen?.Invoke(duration);
+        }
+
+        public void ReduceFreeze(float seconds)
+        {
+            if (seconds <= 0f || freezeTimer <= 0f)
+            {
+                return;
+            }
+
+            freezeTimer = Mathf.Max(0f, freezeTimer - seconds);
+            if (freezeTimer <= 0f && frozenVisual != null)
+            {
+                frozenVisual.SetActive(false);
+            }
+        }
+
+        public static Tower FindNearestFrozenInRange(Vector3 position, float maxRange)
+        {
+            Tower nearest = null;
+            float bestSqr = maxRange * maxRange;
+
+            for (int i = 0; i < ActiveTowers.Count; i++)
+            {
+                Tower tower = ActiveTowers[i];
+                if (tower == null || !tower.isActiveAndEnabled || !tower.IsFrozen)
+                {
+                    continue;
+                }
+
+                Vector3 diff = tower.transform.position - position;
+                diff.y = 0f;
+                float sqr = diff.sqrMagnitude;
+                if (sqr <= bestSqr)
+                {
+                    bestSqr = sqr;
+                    nearest = tower;
+                }
+            }
+
+            return nearest;
         }
 
         private void ApplyLevelVisual()
@@ -134,7 +223,7 @@ namespace TD.Towers
             }
 
             fireCooldown -= Time.deltaTime;
-            EnemyBase target = FindFirstTarget();
+            EnemyBase target = FindTarget();
             if (target == null)
             {
                 return;
@@ -145,32 +234,65 @@ namespace TD.Towers
             if (fireCooldown <= 0f)
             {
                 FireAt(target);
-                fireCooldown = 1f / Mathf.Max(0.01f, CurrentStats.fireRate);
+                float boost = PowerPlantBuilding.GetSpeedMultiplierAt(transform.position);
+                fireCooldown = 1f / Mathf.Max(0.01f, CurrentStats.fireRate * boost);
             }
         }
 
-        private EnemyBase FindFirstTarget()
+        private EnemyBase FindTarget()
         {
-            Collider[] hits = Physics.OverlapSphere(transform.position, CurrentStats.range, enemyLayer);
-            EnemyBase firstEnemy = null;
-            float bestDistance = float.MinValue;
+            int hitCount = Physics.OverlapSphereNonAlloc(transform.position, CurrentStats.range, OverlapBuffer, enemyLayer);
+            EnemyBase bestEnemy = null;
+            float bestScore = TargetMode == TowerTargetMode.Closest ? float.MaxValue : float.MinValue;
 
-            for (int i = 0; i < hits.Length; i++)
+            for (int i = 0; i < hitCount; i++)
             {
-                EnemyBase enemy = hits[i].GetComponentInParent<EnemyBase>();
+                Collider col = OverlapBuffer[i];
+                OverlapBuffer[i] = null;
+                if (col == null)
+                {
+                    continue;
+                }
+
+                EnemyBase enemy = col.GetComponentInParent<EnemyBase>();
                 if (enemy == null || enemy.IsDead)
                 {
                     continue;
                 }
 
-                if (enemy.DistanceTraveled > bestDistance)
+                switch (TargetMode)
                 {
-                    bestDistance = enemy.DistanceTraveled;
-                    firstEnemy = enemy;
+                    case TowerTargetMode.First:
+                        if (enemy.DistanceTraveled > bestScore)
+                        {
+                            bestScore = enemy.DistanceTraveled;
+                            bestEnemy = enemy;
+                        }
+                        break;
+
+                    case TowerTargetMode.Strongest:
+                        if (enemy.CurrentHp > bestScore ||
+                            (Mathf.Approximately(enemy.CurrentHp, bestScore) && bestEnemy != null && enemy.DistanceTraveled > bestEnemy.DistanceTraveled))
+                        {
+                            bestScore = enemy.CurrentHp;
+                            bestEnemy = enemy;
+                        }
+                        break;
+
+                    case TowerTargetMode.Closest:
+                        Vector3 diff = enemy.transform.position - transform.position;
+                        diff.y = 0f;
+                        float sqr = diff.sqrMagnitude;
+                        if (sqr < bestScore)
+                        {
+                            bestScore = sqr;
+                            bestEnemy = enemy;
+                        }
+                        break;
                 }
             }
 
-            return firstEnemy;
+            return bestEnemy;
         }
 
         private void RotateToward(Vector3 worldPos)
@@ -184,7 +306,8 @@ namespace TD.Towers
             dir.y = 0f;
             if (dir.sqrMagnitude > 0.001f)
             {
-                turretHead.rotation = Quaternion.LookRotation(dir);
+                Quaternion targetRot = Quaternion.LookRotation(dir);
+                turretHead.rotation = Quaternion.RotateTowards(turretHead.rotation, targetRot, 540f * Time.deltaTime);
             }
         }
 

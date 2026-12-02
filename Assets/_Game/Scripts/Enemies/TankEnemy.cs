@@ -1,3 +1,4 @@
+using TD.Towers;
 using UnityEngine;
 
 namespace TD.Enemies
@@ -19,6 +20,7 @@ namespace TD.Enemies
         private TankState state;
         private float stateTimer;
         private float shieldCooldownTimer;
+        private BarricadeWall targetWall;
 
         public override void Initialize(Transform targetBase)
         {
@@ -26,6 +28,7 @@ namespace TD.Enemies
             state = TankState.Move;
             stateTimer = 0f;
             shieldCooldownTimer = 0f;
+            targetWall = null;
             if (shieldVisual != null) shieldVisual.SetActive(false);
         }
 
@@ -64,9 +67,21 @@ namespace TD.Enemies
             switch (state)
             {
                 case TankState.Move:
+                    if (TryApproachBlockedWall(out BarricadeWall wall))
+                    {
+                        if (wall != null && IsOnScreen())
+                        {
+                            targetWall = wall;
+                            FacePosition(wall.transform.position);
+                            EnterAttackWindUp();
+                        }
+                        break;
+                    }
+
                     MoveToBase();
                     if (IsInBaseAttackRange() && IsOnScreen())
                     {
+                        targetWall = null;
                         EnterAttackWindUp();
                     }
                     break;
@@ -84,17 +99,31 @@ namespace TD.Enemies
                     break;
 
                 case TankState.ShieldedMove:
-                    MoveToBase();
                     stateTimer -= Time.deltaTime;
-                    if (IsInBaseAttackRange() && IsOnScreen())
+                    if (TryApproachBlockedWall(out BarricadeWall shieldWall))
                     {
-                        EndShield();
-                        EnterAttackWindUp();
+                        if (shieldWall != null && IsOnScreen())
+                        {
+                            targetWall = shieldWall;
+                            FacePosition(shieldWall.transform.position);
+                            EndShield();
+                            EnterAttackWindUp();
+                        }
                     }
-                    else if (stateTimer <= 0f)
+                    else
                     {
-                        EndShield();
-                        state = TankState.Move;
+                        MoveToBase();
+                        if (IsInBaseAttackRange() && IsOnScreen())
+                        {
+                            targetWall = null;
+                            EndShield();
+                            EnterAttackWindUp();
+                        }
+                        else if (stateTimer <= 0f)
+                        {
+                            EndShield();
+                            state = TankState.Move;
+                        }
                     }
                     break;
 
@@ -109,7 +138,15 @@ namespace TD.Enemies
 
                 case TankState.Attack:
                     SetVisualPulse(1f);
-                    DealBaseDamage();
+                    if (targetWall != null && targetWall.IsAlive)
+                    {
+                        targetWall.TakeDamage(data.baseDamage * data.wallDamageMultiplier);
+                        targetWall = null;
+                    }
+                    else
+                    {
+                        DealBaseDamage();
+                    }
                     stateTimer = data.attackCooldown;
                     state = TankState.Cooldown;
                     break;

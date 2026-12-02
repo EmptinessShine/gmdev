@@ -22,6 +22,7 @@ namespace TD.Data
         public Vector3 basePosition;
         public WallBlock[] interiorWalls;
         public Vector3[] slotPositions;
+        public Vector3[] oreNodePositions;
         public WaveSetData waveSet;
     }
 }

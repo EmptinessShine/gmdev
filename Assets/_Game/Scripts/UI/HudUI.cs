@@ -3,6 +3,8 @@ using UnityEngine;
 using UnityEngine.UI;
 using TD.Audio;
 using TD.Core;
+using TD.Enemies;
+using TD.Save;
 using TD.VFX;
 
 namespace TD.UI
@@ -12,9 +14,21 @@ namespace TD.UI
         [Header("HUD Text")]
         [SerializeField] private TMP_Text goldText;
         [SerializeField] private TMP_Text baseHpText;
+        [SerializeField] private TMP_Text heartsText;
+        [SerializeField] private TMP_Text scoreText;
         [SerializeField] private TMP_Text enemiesText;
         [SerializeField] private TMP_Text waveText;
         [SerializeField] private TMP_Text levelText;
+
+        [Header("Hero Action Controls")]
+        [SerializeField] private Button dashButton;
+        [SerializeField] private TMP_Text dashButtonLabel;
+
+        [Header("Wave Controls")]
+        [SerializeField] private Button speedToggleButton;
+        [SerializeField] private TMP_Text speedToggleLabel;
+        [SerializeField] private Button earlyWaveButton;
+        [SerializeField] private TMP_Text earlyWaveLabel;
 
         [Header("Juice Toggle")]
         [SerializeField] private Button juiceToggleButton;
@@ -29,6 +43,7 @@ namespace TD.UI
 
         [Header("End Panels")]
         [SerializeField] private GameObject winPanel;
+        [SerializeField] private TMP_Text winSummaryText;
         [SerializeField] private Button nextLevelButton;
         [SerializeField] private Button winRestartButton;
         [SerializeField] private Button winMenuButton;
@@ -46,9 +61,45 @@ namespace TD.UI
 
             gm.OnGoldChanged += UpdateGold;
             gm.OnBaseHpChanged += UpdateBaseHp;
+            gm.OnScoreChanged += UpdateScore;
             gm.OnEnemiesChanged += UpdateEnemies;
             gm.OnWaveChanged += UpdateWave;
             gm.OnStateChanged += UpdateStatePanels;
+
+            if (speedToggleButton != null) speedToggleButton.onClick.AddListener(ToggleSpeed);
+            if (speedToggleLabel != null)
+            {
+                gm.OnSpeedChanged += UpdateSpeed;
+                UpdateSpeed(gm.SpeedMultiplier);
+            }
+
+            if (earlyWaveButton != null) earlyWaveButton.onClick.AddListener(CallEarlyWave);
+            if (earlyWaveButton != null || earlyWaveLabel != null)
+            {
+                WaveSpawner spawner = WaveSpawner.Instance;
+                if (spawner != null)
+                {
+                    spawner.OnEarlyWaveStateChanged += UpdateEarlyWave;
+                    UpdateEarlyWave(spawner.CanCallNextWaveEarly, spawner.NextWaveDelayRemaining);
+                }
+                else
+                {
+                    UpdateEarlyWave(false, 0f);
+                }
+            }
+
+            if (PlayerController.Instance != null)
+            {
+                PlayerController.Instance.OnHpChanged += UpdateHearts;
+                PlayerController.Instance.OnDashCooldownChanged += UpdateDashCooldown;
+                if (dashButton != null) dashButton.onClick.AddListener(PlayerController.Instance.TriggerDash);
+                if (heartsText != null)
+                {
+                    PlayerController.Instance.OnRespawnTimerChanged += UpdateRespawn;
+                    UpdateRespawn(PlayerController.Instance.RespawnRemaining);
+                }
+                UpdateDashCooldown(PlayerController.Instance.DashCooldownRemaining, PlayerController.Instance.DashCooldownTotal);
+            }
 
             if (pauseButton != null) pauseButton.onClick.AddListener(() => { AudioManager.Instance?.PlayUIClick(); gm.TogglePause(); });
             if (resumeButton != null) resumeButton.onClick.AddListener(() => { AudioManager.Instance?.PlayUIClick(); gm.TogglePause(); });
@@ -82,6 +133,7 @@ namespace TD.UI
 
             UpdateGold(gm.Gold);
             UpdateBaseHp(gm.BaseHp);
+            UpdateScore(gm.Score);
             UpdateEnemies(gm.RemainingEnemies);
             UpdateWave(gm.CurrentWave, gm.TotalWaves);
             UpdateStatePanels(gm.State);
@@ -90,16 +142,27 @@ namespace TD.UI
         private void OnDestroy()
         {
             GameManager gm = GameManager.Instance;
-            if (gm == null)
+            if (gm != null)
             {
-                return;
+                gm.OnGoldChanged -= UpdateGold;
+                gm.OnBaseHpChanged -= UpdateBaseHp;
+                gm.OnScoreChanged -= UpdateScore;
+                gm.OnEnemiesChanged -= UpdateEnemies;
+                gm.OnWaveChanged -= UpdateWave;
+                gm.OnStateChanged -= UpdateStatePanels;
+                gm.OnSpeedChanged -= UpdateSpeed;
             }
 
-            gm.OnGoldChanged -= UpdateGold;
-            gm.OnBaseHpChanged -= UpdateBaseHp;
-            gm.OnEnemiesChanged -= UpdateEnemies;
-            gm.OnWaveChanged -= UpdateWave;
-            gm.OnStateChanged -= UpdateStatePanels;
+            if (speedToggleButton != null) speedToggleButton.onClick.RemoveListener(ToggleSpeed);
+            if (earlyWaveButton != null) earlyWaveButton.onClick.RemoveListener(CallEarlyWave);
+            if (WaveSpawner.Instance != null) WaveSpawner.Instance.OnEarlyWaveStateChanged -= UpdateEarlyWave;
+
+            if (PlayerController.Instance != null)
+            {
+                PlayerController.Instance.OnHpChanged -= UpdateHearts;
+                PlayerController.Instance.OnDashCooldownChanged -= UpdateDashCooldown;
+                PlayerController.Instance.OnRespawnTimerChanged -= UpdateRespawn;
+            }
 
             if (JuiceManager.Instance != null)
             {
@@ -126,36 +189,103 @@ namespace TD.UI
 
         private void UpdateGold(int gold)
         {
-            if (goldText != null) goldText.text = $"Gold: {gold}";
+            if (goldText != null) goldText.text = $"Ore: {gold}";
         }
 
         private void UpdateBaseHp(int hp)
         {
-            if (baseHpText != null) baseHpText.text = $"Base HP: {hp}";
+            if (baseHpText != null) baseHpText.text = $"Base: {hp}";
+        }
+
+        private void UpdateHearts(int current, int max)
+        {
+            if (heartsText != null) heartsText.SetText("HP: {0}/{1}", (float)current, max);
+        }
+
+        private void UpdateRespawn(float remaining)
+        {
+            if (heartsText == null) return;
+            if (remaining > 0f)
+            {
+                heartsText.SetText("Respawn: {0:1}s", Mathf.Ceil(remaining * 10f) * 0.1f);
+            }
+            else if (PlayerController.Instance != null)
+            {
+                UpdateHearts(PlayerController.Instance.CurrentHp, PlayerController.Instance.MaxHp);
+            }
+        }
+
+        private void ToggleSpeed()
+        {
+            AudioManager.Instance?.PlayUIClick();
+            GameManager.Instance?.ToggleGameSpeed();
+        }
+
+        private void UpdateSpeed(float multiplier)
+        {
+            if (speedToggleLabel != null) speedToggleLabel.text = multiplier == 2f ? "2x" : "1x";
+        }
+
+        private void CallEarlyWave()
+        {
+            WaveSpawner spawner = WaveSpawner.Instance;
+            if (spawner != null && spawner.CallNextWaveEarly() > 0) AudioManager.Instance?.PlayUIClick();
+        }
+
+        private void UpdateEarlyWave(bool canCallEarly, float remaining)
+        {
+            if (earlyWaveButton != null) earlyWaveButton.interactable = canCallEarly;
+            if (earlyWaveLabel == null) return;
+
+            if (canCallEarly) earlyWaveLabel.SetText("Next wave ({0}s)", Mathf.Ceil(remaining));
+            else earlyWaveLabel.text = "Next wave";
+        }
+
+        private void UpdateScore(int score)
+        {
+            if (scoreText != null) scoreText.text = $"Score: {score}";
+        }
+
+        private void UpdateDashCooldown(float remaining, float total)
+        {
+            if (dashButton != null) dashButton.interactable = remaining <= 0.01f;
+            if (dashButtonLabel != null)
+            {
+                dashButtonLabel.text = remaining > 0.05f ? $"{remaining:0.0}s" : "DASH";
+            }
         }
 
         private void UpdateEnemies(int remaining)
         {
-            if (enemiesText != null) enemiesText.text = $"Enemies: {remaining}";
+            if (enemiesText != null) enemiesText.text = $"Foes: {remaining}";
         }
 
         private void UpdateWave(int current, int total)
         {
             if (waveText != null)
             {
-                waveText.text = total > 0 ? $"Wave: {current}/{total}" : string.Empty;
+                waveText.text = total > 0 ? $"W {current}/{total}" : string.Empty;
             }
         }
 
         private void UpdateStatePanels(GameState state)
         {
+            GameManager gm = GameManager.Instance;
+            if (state == GameState.Won && winSummaryText != null && gm != null)
+            {
+                int startingHp = gm.ActiveLevel != null ? gm.ActiveLevel.startingBaseHp :
+                    (gm.Config != null ? gm.Config.startingBaseHp : 1);
+                int stars = SaveManager.CalculateStars(gm.BaseHp, startingHp);
+                winSummaryText.text = $"{MainMenuUI.FormatStars(winSummaryText, stars)}\nBase: {gm.BaseHp}/{startingHp}  |  Score: {gm.Score}";
+            }
+
             if (pausePanel != null) pausePanel.SetActive(state == GameState.Paused);
             if (winPanel != null) winPanel.SetActive(state == GameState.Won);
             if (losePanel != null) losePanel.SetActive(state == GameState.Lost);
 
-            if (nextLevelButton != null && GameManager.Instance != null)
+            if (nextLevelButton != null && gm != null)
             {
-                nextLevelButton.gameObject.SetActive(state == GameState.Won && GameManager.Instance.HasNextLevel);
+                nextLevelButton.gameObject.SetActive(state == GameState.Won && gm.HasNextLevel);
             }
         }
     }

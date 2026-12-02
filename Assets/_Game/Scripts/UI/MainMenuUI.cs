@@ -10,6 +10,12 @@ namespace TD.UI
 {
     public class MainMenuUI : MonoBehaviour
     {
+        private static TMP_FontAsset starFont;
+
+        [Header("Primary Actions")]
+        [SerializeField] private Button playButton;
+        [SerializeField] private Button quitButton;
+
         [Header("Level Select")]
         [SerializeField] private Button[] levelButtons;
         [SerializeField] private TMP_Text[] levelButtonLabels;
@@ -39,6 +45,9 @@ namespace TD.UI
                 }
             }
 
+            if (playButton != null) playButton.onClick.AddListener(PlayLatestUnlocked);
+            if (quitButton != null) quitButton.onClick.AddListener(QuitGame);
+
             if (resetProgressButton != null) resetProgressButton.onClick.AddListener(OpenResetConfirm);
             if (confirmResetYesButton != null) confirmResetYesButton.onClick.AddListener(ConfirmReset);
             if (confirmResetCancelButton != null) confirmResetCancelButton.onClick.AddListener(CloseResetConfirm);
@@ -64,21 +73,71 @@ namespace TD.UI
 
                 bool unlocked = sm.IsLevelUnlocked(i);
                 int bestHp = sm.GetBestBaseHp(i);
-                levelButtons[i].interactable = unlocked;
+                if (levelButtons[i] != null) levelButtons[i].interactable = unlocked;
 
                 if (i < levelButtonLabels.Length && levelButtonLabels[i] != null)
                 {
                     string status = !unlocked
                         ? "LOCKED"
                         : (bestHp > 0 ? $"Best HP: {bestHp}" : "Unlocked");
+                    int stars = sm.GetBestStars(i);
+                    if (unlocked && stars > 0)
+                    {
+                        status += " " + FormatStars(levelButtonLabels[i], stars);
+                    }
                     levelButtonLabels[i].text = $"{levels[i].levelName}\n{status}";
                 }
             }
 
             if (saveInfoText != null && sm != null)
             {
-                saveInfoText.text = $"Unlocked Levels: {sm.Data.unlockedLevelCount}/{sm.LevelCount}";
+                saveInfoText.text = $"Unlocked: {sm.Data.unlockedLevelCount}/{sm.LevelCount}  |  Best Score: {sm.Data.bestScore}";
             }
+        }
+
+        internal static string FormatStars(TMP_Text label, int count)
+        {
+            const char star = '\u2605';
+            if (count <= 0) return string.Empty;
+
+            TMP_FontAsset font = label.font;
+            if (font != null && !font.HasCharacter(star, true, true))
+            {
+                if (starFont == null)
+                {
+                    starFont = TMP_FontAsset.CreateFontAsset("Segoe UI Symbol", "Regular")
+                        ?? TMP_FontAsset.CreateFontAsset("DejaVu Sans", "Book")
+                        ?? TMP_FontAsset.CreateFontAsset("Apple Symbols", "Regular");
+                }
+
+                if (starFont != null && starFont.HasCharacter(star, false, true))
+                {
+                    font.fallbackFontAssetTable ??= new System.Collections.Generic.List<TMP_FontAsset>();
+                    if (!font.fallbackFontAssetTable.Contains(starFont)) font.fallbackFontAssetTable.Add(starFont);
+                }
+                else
+                {
+                    return $"{count}/3";
+                }
+            }
+
+            return new string(star, count);
+        }
+
+        private void PlayLatestUnlocked()
+        {
+            int idx = SaveManager.Instance != null ? Mathf.Max(0, SaveManager.Instance.Data.unlockedLevelCount - 1) : 0;
+            StartLevel(idx);
+        }
+
+        private void QuitGame()
+        {
+            AudioManager.Instance?.PlayUIClick();
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
         }
 
         private void StartLevel(int index)
