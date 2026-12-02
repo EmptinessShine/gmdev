@@ -1,0 +1,48 @@
+pluginManagement {
+    repositories {
+        **ARTIFACTORYREPOSITORY**
+        gradlePluginPortal()
+        // Resolve Android artifacts through the mirror before trying Google Maven directly.
+        maven {
+            name = 'GoogleMavenMirror'
+            url = uri('https://maven.aliyun.com/repository/google')
+            content {
+                includeGroupByRegex('com\\.android(\\..+)?')
+                includeGroupByRegex('androidx(\\..+)?')
+                includeGroupByRegex('com\\.google\\.android(\\..+)?')
+                includeGroup('com.google.prefab')
+                includeGroup('com.google.testing.platform')
+            }
+        }
+        mavenCentral()
+        google()
+    }
+}
+
+include ':launcher'
+include ':unityLibrary'
+**INCLUDES**
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
+    repositories {
+        **ARTIFACTORYREPOSITORY**
+        // Resolve Android artifacts through the mirror before trying Google Maven directly.
+        maven {
+            name = 'GoogleMavenMirror'
+            url = uri('https://maven.aliyun.com/repository/google')
+            content {
+                includeGroupByRegex('com\\.android(\\..+)?')
+                includeGroupByRegex('androidx(\\..+)?')
+                includeGroupByRegex('com\\.google\\.android(\\..+)?')
+                includeGroup('com.google.prefab')
+                includeGroup('com.google.testing.platform')
+            }
+        }
+        mavenCentral()
+        google()
+        flatDir {
+            dirs "${project(':unityLibrary').projectDir}/libs"
+        }
+    }
+}
