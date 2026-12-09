@@ -319,7 +319,7 @@ namespace TD.Towers
             }
 
             Transform spawn = firePoint != null ? firePoint : transform;
-            Projectile proj = Instantiate(Data.projectilePrefab, spawn.position, spawn.rotation);
+            Projectile proj = PrefabPoolManager.Spawn(Data.projectilePrefab, spawn.position, spawn.rotation);
             proj.Init(target, CurrentStats);
             AudioManager.Instance?.PlayShoot(Data.towerName);
             OnFired?.Invoke();

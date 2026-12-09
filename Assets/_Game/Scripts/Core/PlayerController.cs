@@ -335,7 +335,7 @@ namespace TD.Core
             if (projectilePrefab == null) return;
 
             Vector3 spawnPos = firePoint != null ? firePoint.position : transform.position + Vector3.up * 1.1f;
-            Projectile proj = Instantiate(projectilePrefab, spawnPos, transform.rotation);
+            Projectile proj = PrefabPoolManager.Spawn(projectilePrefab, spawnPos, transform.rotation);
             TowerLevelStats stats = new TowerLevelStats
             {
                 damage = data.damage,

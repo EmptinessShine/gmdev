@@ -2,7 +2,9 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using TD.Ads;
 using TD.Audio;
+using TD.Core;
 using TD.Data;
 using TD.Save;
 
@@ -32,6 +34,12 @@ namespace TD.UI
         [SerializeField] private GameObject settingsPanel;
         [SerializeField] private Button closeSettingsButton;
 
+        [Header("Localization & Store/Ads")]
+        [SerializeField] private Button langEnButton;
+        [SerializeField] private Button langRuButton;
+        [SerializeField] private Button langKzButton;
+        [SerializeField] private Button privacyPolicyButton;
+
         private void Start()
         {
             Time.timeScale = 1f;
@@ -55,9 +63,28 @@ namespace TD.UI
             if (settingsButton != null) settingsButton.onClick.AddListener(OpenSettings);
             if (closeSettingsButton != null) closeSettingsButton.onClick.AddListener(CloseSettings);
 
+            if (langEnButton != null) langEnButton.onClick.AddListener(() => SelectLanguage("en"));
+            if (langRuButton != null) langRuButton.onClick.AddListener(() => SelectLanguage("ru"));
+            if (langKzButton != null) langKzButton.onClick.AddListener(() => SelectLanguage("kz"));
+            if (privacyPolicyButton != null) privacyPolicyButton.onClick.AddListener(OpenPrivacyPolicy);
+
+            if (LocalizationManager.Instance != null)
+            {
+                LocalizationManager.Instance.OnLanguageChanged += RefreshLevelButtons;
+            }
+
             if (confirmResetPanel != null) confirmResetPanel.SetActive(false);
             if (settingsPanel != null) settingsPanel.SetActive(false);
             RefreshLevelButtons();
+            AdsManager.Instance?.ShowBanner();
+        }
+
+        private void OnDestroy()
+        {
+            if (LocalizationManager.Instance != null)
+            {
+                LocalizationManager.Instance.OnLanguageChanged -= RefreshLevelButtons;
+            }
         }
 
         private void RefreshLevelButtons()
@@ -78,21 +105,57 @@ namespace TD.UI
                 if (i < levelButtonLabels.Length && levelButtonLabels[i] != null)
                 {
                     string status = !unlocked
-                        ? "LOCKED"
-                        : (bestHp > 0 ? $"Best HP: {bestHp}" : "Unlocked");
+                        ? LocalizationManager.Get("menu.locked", "LOCKED")
+                        : (bestHp > 0 ? LocalizationManager.Format("menu.best_hp", bestHp) : LocalizationManager.Get("menu.unlocked", "Unlocked"));
                     int stars = sm.GetBestStars(i);
                     if (unlocked && stars > 0)
                     {
                         status += " " + FormatStars(levelButtonLabels[i], stars);
                     }
-                    levelButtonLabels[i].text = $"{levels[i].levelName}\n{status}";
+                    string lvlName = LocalizationManager.Get("level." + levels[i].levelName, levels[i].levelName);
+                    levelButtonLabels[i].text = $"{lvlName}\n{status}";
                 }
             }
 
             if (saveInfoText != null && sm != null)
             {
-                saveInfoText.text = $"Unlocked: {sm.Data.unlockedLevelCount}/{sm.LevelCount}  |  Best Score: {sm.Data.bestScore}";
+                saveInfoText.text = $"{LocalizationManager.Get("menu.unlocked", "Unlocked")}: {sm.Data.unlockedLevelCount}/{sm.LevelCount}  |  {LocalizationManager.Format("menu.best_score", sm.Data.bestScore)}";
             }
+
+            RefreshLanguageButtons();
+        }
+
+        private void SelectLanguage(string code)
+        {
+            AudioManager.Instance?.PlayUIClick();
+            LocalizationManager.Instance?.SetLanguage(code);
+        }
+
+        private void RefreshLanguageButtons()
+        {
+            string cur = LocalizationManager.Instance != null ? LocalizationManager.Instance.CurrentLanguage : "en";
+            SetLangBtnState(langEnButton, cur == "en");
+            SetLangBtnState(langRuButton, cur == "ru");
+            SetLangBtnState(langKzButton, cur == "kz");
+        }
+
+        private static void SetLangBtnState(Button btn, bool active)
+        {
+            if (btn == null) return;
+            Image img = btn.GetComponent<Image>();
+            if (img != null)
+            {
+                img.color = active ? new Color(1f, 0.85f, 0.25f) : Color.white;
+            }
+        }
+
+        private static void OpenPrivacyPolicy()
+        {
+            AudioManager.Instance?.PlayUIClick();
+            string url = AdsManager.Instance != null && AdsManager.Instance.Config != null
+                ? AdsManager.Instance.Config.privacyPolicyUrl
+                : "https://rasul-corecraft.github.io/privacy-policy.html";
+            Application.OpenURL(url);
         }
 
         internal static string FormatStars(TMP_Text label, int count)
@@ -143,6 +206,7 @@ namespace TD.UI
         private void StartLevel(int index)
         {
             AudioManager.Instance?.PlayUIClick();
+            AdsManager.Instance?.HideBanner();
             if (SaveManager.Instance != null)
             {
                 SaveManager.Instance.SelectedLevelIndex = index;

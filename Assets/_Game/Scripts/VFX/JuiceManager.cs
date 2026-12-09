@@ -1,7 +1,8 @@
 using System;
+using TD.Core;
+using TD.Save;
 using UnityEngine;
 using UnityEngine.Rendering;
-using TD.Save;
 
 namespace TD.VFX
 {
@@ -128,9 +129,11 @@ namespace TD.VFX
         {
             if (!JuiceEnabled || prefab == null) return;
 
-            ParticleSystem fx = Instantiate(prefab, pos, Quaternion.identity);
-            ParticleSystem.MainModule main = fx.main;
-            Destroy(fx.gameObject, main.duration + main.startLifetime.constantMax + 0.25f);
+            ParticleSystem fx = PrefabPoolManager.Spawn(prefab, pos, Quaternion.identity);
+            if (fx != null && fx.GetComponent<PooledParticleAutoReturn>() == null)
+            {
+                fx.gameObject.AddComponent<PooledParticleAutoReturn>();
+            }
         }
     }
 }

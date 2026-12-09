@@ -1,6 +1,7 @@
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using TD.Ads;
 using TD.Audio;
 using TD.Core;
 using TD.Enemies;
@@ -50,6 +51,12 @@ namespace TD.UI
         [SerializeField] private GameObject losePanel;
         [SerializeField] private Button loseRestartButton;
         [SerializeField] private Button loseMenuButton;
+
+        [Header("Ads (Test Mode)")]
+        [SerializeField] private Button adOreButton;
+        [SerializeField] private Button reviveAdButton;
+
+        private bool usedReviveThisRun;
 
         private void Start()
         {
@@ -103,13 +110,45 @@ namespace TD.UI
 
             if (pauseButton != null) pauseButton.onClick.AddListener(() => { AudioManager.Instance?.PlayUIClick(); gm.TogglePause(); });
             if (resumeButton != null) resumeButton.onClick.AddListener(() => { AudioManager.Instance?.PlayUIClick(); gm.TogglePause(); });
-            if (pauseRestartButton != null) pauseRestartButton.onClick.AddListener(() => { AudioManager.Instance?.PlayUIClick(); gm.RestartLevel(); });
-            if (pauseMenuButton != null) pauseMenuButton.onClick.AddListener(() => { AudioManager.Instance?.PlayUIClick(); gm.ReturnToMenu(); });
-            if (nextLevelButton != null) nextLevelButton.onClick.AddListener(() => { AudioManager.Instance?.PlayUIClick(); gm.LoadNextLevel(); });
-            if (winRestartButton != null) winRestartButton.onClick.AddListener(() => { AudioManager.Instance?.PlayUIClick(); gm.RestartLevel(); });
-            if (winMenuButton != null) winMenuButton.onClick.AddListener(() => { AudioManager.Instance?.PlayUIClick(); gm.ReturnToMenu(); });
-            if (loseRestartButton != null) loseRestartButton.onClick.AddListener(() => { AudioManager.Instance?.PlayUIClick(); gm.RestartLevel(); });
-            if (loseMenuButton != null) loseMenuButton.onClick.AddListener(() => { AudioManager.Instance?.PlayUIClick(); gm.ReturnToMenu(); });
+            if (pauseRestartButton != null) pauseRestartButton.onClick.AddListener(() => { AudioManager.Instance?.PlayUIClick(); RunWithInterstitial(gm.RestartLevel); });
+            if (pauseMenuButton != null) pauseMenuButton.onClick.AddListener(() => { AudioManager.Instance?.PlayUIClick(); AdsManager.Instance?.HideBanner(); gm.ReturnToMenu(); });
+            if (nextLevelButton != null) nextLevelButton.onClick.AddListener(() => { AudioManager.Instance?.PlayUIClick(); RunWithInterstitial(gm.LoadNextLevel); });
+            if (winRestartButton != null) winRestartButton.onClick.AddListener(() => { AudioManager.Instance?.PlayUIClick(); RunWithInterstitial(gm.RestartLevel); });
+            if (winMenuButton != null) winMenuButton.onClick.AddListener(() => { AudioManager.Instance?.PlayUIClick(); AdsManager.Instance?.HideBanner(); gm.ReturnToMenu(); });
+            if (loseRestartButton != null) loseRestartButton.onClick.AddListener(() => { AudioManager.Instance?.PlayUIClick(); RunWithInterstitial(gm.RestartLevel); });
+            if (loseMenuButton != null) loseMenuButton.onClick.AddListener(() => { AudioManager.Instance?.PlayUIClick(); AdsManager.Instance?.HideBanner(); gm.ReturnToMenu(); });
+
+            if (adOreButton != null)
+            {
+                adOreButton.onClick.AddListener(() =>
+                {
+                    AudioManager.Instance?.PlayUIClick();
+                    int bonus = AdsManager.Instance != null && AdsManager.Instance.Config != null ? AdsManager.Instance.Config.rewardOreAmount : 100;
+                    if (AdsManager.Instance != null) AdsManager.Instance.ShowRewarded(() => gm.AddGold(bonus));
+                    else gm.AddGold(bonus);
+                });
+            }
+
+            if (reviveAdButton != null)
+            {
+                reviveAdButton.onClick.AddListener(() =>
+                {
+                    AudioManager.Instance?.PlayUIClick();
+                    int hp = AdsManager.Instance != null && AdsManager.Instance.Config != null ? AdsManager.Instance.Config.rewardReviveHp : 5;
+                    void DoRevive()
+                    {
+                        usedReviveThisRun = true;
+                        gm.ReviveBase(hp);
+                    }
+                    if (AdsManager.Instance != null) AdsManager.Instance.ShowRewarded(DoRevive);
+                    else DoRevive();
+                });
+            }
+
+            if (LocalizationManager.Instance != null)
+            {
+                LocalizationManager.Instance.OnLanguageChanged += RefreshLocalizedHud;
+            }
 
             if (juiceToggleButton != null)
             {
@@ -168,13 +207,38 @@ namespace TD.UI
             {
                 JuiceManager.Instance.OnJuiceToggled -= UpdateJuiceToggle;
             }
+
+            if (LocalizationManager.Instance != null)
+            {
+                LocalizationManager.Instance.OnLanguageChanged -= RefreshLocalizedHud;
+            }
+        }
+
+        private static void RunWithInterstitial(System.Action action)
+        {
+            AdsManager.Instance?.HideBanner();
+            if (AdsManager.Instance != null) AdsManager.Instance.ShowInterstitial(action);
+            else action?.Invoke();
+        }
+
+        private void RefreshLocalizedHud()
+        {
+            GameManager gm = GameManager.Instance;
+            if (gm == null) return;
+            UpdateGold(gm.Gold);
+            UpdateBaseHp(gm.BaseHp);
+            UpdateScore(gm.Score);
+            UpdateWave(gm.CurrentWave, gm.TotalWaves);
+            if (JuiceManager.Instance != null) UpdateJuiceToggle(JuiceManager.Instance.JuiceEnabled);
         }
 
         private void UpdateJuiceToggle(bool enabled)
         {
             if (juiceToggleLabel != null)
             {
-                juiceToggleLabel.text = enabled ? "Juice: ON" : "Juice: OFF";
+                juiceToggleLabel.text = enabled
+                    ? LocalizationManager.Get("hud.juice_on", "FX: ON")
+                    : LocalizationManager.Get("hud.juice_off", "FX: OFF");
             }
 
             if (juiceToggleButton != null)
@@ -182,24 +246,24 @@ namespace TD.UI
                 Image img = juiceToggleButton.GetComponent<Image>();
                 if (img != null)
                 {
-                    img.color = enabled ? new Color(0.18f, 0.52f, 0.32f) : new Color(0.32f, 0.34f, 0.38f);
+                    img.color = enabled ? Color.white : new Color(0.65f, 0.68f, 0.72f);
                 }
             }
         }
 
         private void UpdateGold(int gold)
         {
-            if (goldText != null) goldText.text = $"Ore: {gold}";
+            if (goldText != null) goldText.text = $"{gold}";
         }
 
         private void UpdateBaseHp(int hp)
         {
-            if (baseHpText != null) baseHpText.text = $"Base: {hp}";
+            if (baseHpText != null) baseHpText.text = $"{hp}";
         }
 
         private void UpdateHearts(int current, int max)
         {
-            if (heartsText != null) heartsText.SetText("HP: {0}/{1}", (float)current, max);
+            if (heartsText != null) heartsText.SetText("{0}/{1}", (float)current, max);
         }
 
         private void UpdateRespawn(float remaining)
@@ -207,7 +271,7 @@ namespace TD.UI
             if (heartsText == null) return;
             if (remaining > 0f)
             {
-                heartsText.SetText("Respawn: {0:1}s", Mathf.Ceil(remaining * 10f) * 0.1f);
+                heartsText.text = LocalizationManager.Format("hud.respawn", Mathf.Ceil(remaining * 10f) * 0.1f);
             }
             else if (PlayerController.Instance != null)
             {
@@ -243,7 +307,7 @@ namespace TD.UI
 
         private void UpdateScore(int score)
         {
-            if (scoreText != null) scoreText.text = $"Score: {score}";
+            if (scoreText != null) scoreText.text = $"{score}";
         }
 
         private void UpdateDashCooldown(float remaining, float total)
@@ -251,7 +315,7 @@ namespace TD.UI
             if (dashButton != null) dashButton.interactable = remaining <= 0.01f;
             if (dashButtonLabel != null)
             {
-                dashButtonLabel.text = remaining > 0.05f ? $"{remaining:0.0}s" : "DASH";
+                dashButtonLabel.text = remaining > 0.05f ? $"{remaining:0.0}s" : LocalizationManager.Get("hud.dash", "DASH");
             }
         }
 
@@ -264,7 +328,7 @@ namespace TD.UI
         {
             if (waveText != null)
             {
-                waveText.text = total > 0 ? $"W {current}/{total}" : string.Empty;
+                waveText.text = total > 0 ? $"{current}/{total}" : string.Empty;
             }
         }
 
@@ -276,12 +340,20 @@ namespace TD.UI
                 int startingHp = gm.ActiveLevel != null ? gm.ActiveLevel.startingBaseHp :
                     (gm.Config != null ? gm.Config.startingBaseHp : 1);
                 int stars = SaveManager.CalculateStars(gm.BaseHp, startingHp);
-                winSummaryText.text = $"{MainMenuUI.FormatStars(winSummaryText, stars)}\nBase: {gm.BaseHp}/{startingHp}  |  Score: {gm.Score}";
+                winSummaryText.text = $"{MainMenuUI.FormatStars(winSummaryText, stars)}\n{LocalizationManager.Format("hud.base", gm.BaseHp)}/{startingHp}  |  {LocalizationManager.Format("hud.score", gm.Score)}";
             }
 
             if (pausePanel != null) pausePanel.SetActive(state == GameState.Paused);
             if (winPanel != null) winPanel.SetActive(state == GameState.Won);
             if (losePanel != null) losePanel.SetActive(state == GameState.Lost);
+
+            if (reviveAdButton != null)
+            {
+                reviveAdButton.gameObject.SetActive(state == GameState.Lost && !usedReviveThisRun);
+            }
+
+            if (state == GameState.Playing) AdsManager.Instance?.HideBanner();
+            else AdsManager.Instance?.ShowBanner();
 
             if (nextLevelButton != null && gm != null)
             {

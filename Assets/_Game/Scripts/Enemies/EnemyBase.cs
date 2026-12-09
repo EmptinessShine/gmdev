@@ -52,6 +52,7 @@ namespace TD.Enemies
 
         public virtual void Initialize(Transform targetBase)
         {
+            IsDead = false;
             baseTarget = targetBase;
             currentHp = data.maxHp;
             currentSlowMultiplier = 1f;
@@ -60,6 +61,11 @@ namespace TD.Enemies
             DistanceTraveled = 0f;
             lastPosition = transform.position;
 
+            if (agent.isOnNavMesh)
+            {
+                agent.Warp(transform.position);
+                agent.isStopped = false;
+            }
             agent.speed = data.moveSpeed;
             agent.stoppingDistance = data.attackRange;
             agent.obstacleAvoidanceType = ObstacleAvoidanceType.NoObstacleAvoidance;
@@ -331,7 +337,7 @@ namespace TD.Enemies
             JuiceManager.Instance?.PlayPickup(transform.position + Vector3.up * 0.9f);
 
             OnDied?.Invoke(this);
-            Destroy(gameObject);
+            PrefabPoolManager.Despawn(gameObject);
         }
     }
 }

@@ -140,6 +140,16 @@ namespace TD.Core
             }
         }
 
+        public void ReviveBase(int extraHp)
+        {
+            if (State != GameState.Lost || extraHp <= 0) return;
+
+            BaseHp = extraHp;
+            OnBaseHpChanged?.Invoke(BaseHp);
+            SetState(GameState.Playing);
+            AudioManager.Instance?.SetPaused(false);
+        }
+
         public void NotifyEnemyDefeated()
         {
             if (RemainingEnemies <= 0)

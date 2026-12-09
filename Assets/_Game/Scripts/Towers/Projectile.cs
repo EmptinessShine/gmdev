@@ -63,7 +63,7 @@ namespace TD.Towers
                 }
             }
 
-            Destroy(gameObject);
+            PrefabPoolManager.Despawn(gameObject);
         }
     }
 }

@@ -1,5 +1,5 @@
-using UnityEngine;
 using TD.Core;
+using UnityEngine;
 
 namespace TD.VFX
 {
@@ -10,9 +10,11 @@ namespace TD.VFX
 
         public void Trigger(float duration)
         {
-            if (duration <= 0f || !isActiveAndEnabled) return;
-            GameManager gameManager = GameManager.Instance;
-            if (gameManager != null && (gameManager.State != GameState.Playing || gameManager.IsAnyPauseActive)) return;
+            if (duration <= 0f) return;
+            if (GameManager.Instance != null && (GameManager.Instance.State != GameState.Playing || GameManager.Instance.IsAnyPauseActive))
+            {
+                return;
+            }
 
             isActive = true;
             remainingRealtime = Mathf.Max(remainingRealtime, duration);
@@ -23,22 +25,29 @@ namespace TD.VFX
         {
             if (!isActive) return;
 
-            GameManager gameManager = GameManager.Instance;
-            if (gameManager != null && gameManager.IsAnyPauseActive)
+            if (GameManager.Instance != null && (GameManager.Instance.State != GameState.Playing || GameManager.Instance.IsAnyPauseActive))
             {
                 isActive = false;
                 remainingRealtime = 0f;
+                GameManager.Instance.RestoreGameplayTimeScale();
                 return;
             }
 
             remainingRealtime -= Time.unscaledDeltaTime;
             if (remainingRealtime <= 0f)
             {
-                RestoreIfActive();
+                isActive = false;
+                remainingRealtime = 0f;
+                RestoreTimeScale();
             }
         }
 
         private void OnDisable()
+        {
+            RestoreIfActive();
+        }
+
+        private void OnDestroy()
         {
             RestoreIfActive();
         }
@@ -48,10 +57,14 @@ namespace TD.VFX
             if (!isActive) return;
             isActive = false;
             remainingRealtime = 0f;
-            GameManager gameManager = GameManager.Instance;
-            if (gameManager != null)
+            RestoreTimeScale();
+        }
+
+        private static void RestoreTimeScale()
+        {
+            if (GameManager.Instance != null)
             {
-                gameManager.RestoreGameplayTimeScale();
+                GameManager.Instance.RestoreGameplayTimeScale();
             }
             else
             {

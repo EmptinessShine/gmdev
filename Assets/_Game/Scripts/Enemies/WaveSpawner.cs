@@ -178,7 +178,7 @@ namespace TD.Enemies
             if (prefab == null || spawnPoint == null) return;
 
             Vector3 jitter = new Vector3(Random.Range(-0.2f, 0.2f), 0f, Random.Range(-0.2f, 0.2f));
-            EnemyBase enemy = Instantiate(prefab, spawnPoint.position + jitter, spawnPoint.rotation);
+            EnemyBase enemy = PrefabPoolManager.Spawn(prefab, spawnPoint.position + jitter, spawnPoint.rotation);
             aliveInWave++;
             enemy.OnDied += HandleEnemyDied;
             enemy.Initialize(basePoint);

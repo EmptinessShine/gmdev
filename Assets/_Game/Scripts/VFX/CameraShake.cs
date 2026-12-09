@@ -1,22 +1,15 @@
-using UnityEngine;
 using TD.Core;
+using UnityEngine;
 
 namespace TD.VFX
 {
-    [DefaultExecutionOrder(-1)]
     public class CameraShake : MonoBehaviour
     {
-        private bool hasCameraFollow;
         private float remainingTime;
         private float totalDuration;
         private float currentIntensity;
 
         public Vector3 CurrentOffset { get; private set; }
-
-        private void Start()
-        {
-            hasCameraFollow = GetComponent<CameraFollow>() != null;
-        }
 
         public void Shake(float intensity, float duration)
         {
@@ -30,18 +23,22 @@ namespace TD.VFX
         {
             remainingTime = 0f;
             currentIntensity = 0f;
-            SetOffset(Vector3.zero);
+            CurrentOffset = Vector3.zero;
         }
 
-        private void LateUpdate()
+        private void Update()
         {
             if (GameManager.Instance != null && GameManager.Instance.IsAnyPauseActive)
             {
-                SetOffset(Vector3.zero);
+                CurrentOffset = Vector3.zero;
                 return;
             }
 
-            if (remainingTime <= 0f) return;
+            if (remainingTime <= 0f)
+            {
+                CurrentOffset = Vector3.zero;
+                return;
+            }
 
             remainingTime -= Time.unscaledDeltaTime;
             if (remainingTime <= 0f)
@@ -52,21 +49,12 @@ namespace TD.VFX
 
             float damper = Mathf.Clamp01(remainingTime / totalDuration);
             Vector2 offset = Random.insideUnitCircle * (currentIntensity * damper);
-            SetOffset(new Vector3(offset.x, offset.y, 0f));
-        }
-
-        private void SetOffset(Vector3 offset)
-        {
-            if (!hasCameraFollow && !CurrentOffset.Equals(offset))
-            {
-                transform.localPosition += offset - CurrentOffset;
-            }
-            CurrentOffset = offset;
+            CurrentOffset = new Vector3(offset.x, offset.y, 0f);
         }
 
         private void OnDisable()
         {
-            StopShake();
+            CurrentOffset = Vector3.zero;
         }
     }
 }

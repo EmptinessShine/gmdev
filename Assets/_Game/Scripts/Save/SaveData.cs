@@ -14,6 +14,7 @@ namespace TD.Save
         public float musicVolume = 0.8f;
         public float sfxVolume = 1f;
         public bool juiceEnabled = true;
+        public string language = "ru";
 
         public static SaveData CreateDefault(int levelCount)
         {
@@ -25,7 +26,8 @@ namespace TD.Save
                 masterVolume = 1f,
                 musicVolume = 0.8f,
                 sfxVolume = 1f,
-                juiceEnabled = true
+                juiceEnabled = true,
+                language = "ru"
             };
         }
     }

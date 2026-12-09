@@ -123,21 +123,22 @@ namespace TD.UI
 
             if (titleText != null)
             {
-                titleText.text = $"{tower.Data.towerName}  Lv.{curLv + 1} -> Lv.{nextLv + 1}";
+                string tName = LocalizationManager.Get("tower." + tower.Data.towerName, tower.Data.towerName);
+                titleText.text = LocalizationManager.Format("build.preview_title", tName, curLv + 1, nextLv + 1);
             }
 
             if (currentStatsText != null)
             {
-                currentStatsText.text = $"Current (Lv.{curLv + 1})\n{FormatTowerStats(tower.Data.GetLevel(curLv))}";
+                currentStatsText.text = $"{LocalizationManager.Format("build.current", curLv + 1)}\n{FormatTowerStats(tower.Data.GetLevel(curLv))}";
             }
 
             if (nextStatsText != null)
             {
-                nextStatsText.text = $"Next (Lv.{nextLv + 1})\n{FormatTowerStats(tower.Data.GetLevel(nextLv))}";
+                nextStatsText.text = $"{LocalizationManager.Format("build.next", nextLv + 1)}\n{FormatTowerStats(tower.Data.GetLevel(nextLv))}";
             }
 
             if (confirmButton != null) confirmButton.interactable = gold >= cost;
-            if (confirmButtonLabel != null) confirmButtonLabel.text = $"Upgrade ({cost}g)";
+            if (confirmButtonLabel != null) confirmButtonLabel.text = LocalizationManager.Format("build.confirm", cost);
 
             SpawnPreviewModel(tower.Data.prefab != null ? tower.Data.prefab.gameObject : null, nextLv, tower.Data, null);
         }
@@ -151,21 +152,22 @@ namespace TD.UI
 
             if (titleText != null)
             {
-                titleText.text = $"{building.Data.buildingName}  Lv.{curLv + 1} -> Lv.{nextLv + 1}";
+                string bName = LocalizationManager.Get("bld." + building.Data.buildingName, building.Data.buildingName);
+                titleText.text = LocalizationManager.Format("build.preview_title", bName, curLv + 1, nextLv + 1);
             }
 
             if (currentStatsText != null)
             {
-                currentStatsText.text = $"Current (Lv.{curLv + 1})\n{building.Data.GetStatsSummary(curLv)}";
+                currentStatsText.text = $"{LocalizationManager.Format("build.current", curLv + 1)}\n{building.Data.GetStatsSummary(curLv)}";
             }
 
             if (nextStatsText != null)
             {
-                nextStatsText.text = $"Next (Lv.{nextLv + 1})\n{building.Data.GetStatsSummary(nextLv)}";
+                nextStatsText.text = $"{LocalizationManager.Format("build.next", nextLv + 1)}\n{building.Data.GetStatsSummary(nextLv)}";
             }
 
             if (confirmButton != null) confirmButton.interactable = gold >= cost;
-            if (confirmButtonLabel != null) confirmButtonLabel.text = $"Upgrade ({cost}g)";
+            if (confirmButtonLabel != null) confirmButtonLabel.text = LocalizationManager.Format("build.confirm", cost);
 
             SpawnPreviewModel(building.Data.prefab, nextLv, null, building.Data);
         }

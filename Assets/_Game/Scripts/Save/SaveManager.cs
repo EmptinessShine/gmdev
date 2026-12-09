@@ -201,6 +201,13 @@ namespace TD.Save
             Save();
         }
 
+        public void SetLanguage(string languageCode)
+        {
+            if (Data == null || string.IsNullOrEmpty(languageCode)) return;
+            Data.language = languageCode;
+            Save();
+        }
+
         public void RecordScore(int score)
         {
             if (Data == null) return;

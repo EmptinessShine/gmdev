@@ -3,7 +3,47 @@ guid: 657d8dcd24eaeea4da9f9b6cae14a876
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_Cyan
+    second: {fileID: 2100000, guid: 4600cd28fc7b7654d9fd54b923841d82, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_Gold
+    second: {fileID: 2100000, guid: c1245b65f0b55004bb3fbb6b365b010a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_Navy
+    second: {fileID: 2100000, guid: 5ed736b175e19a64f9172ae7c2c60b49, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_Purple
+    second: {fileID: 2100000, guid: dd8e55fc47147bb45a9567a43099356c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_Red
+    second: {fileID: 2100000, guid: 779b60066261cd04788a57b33c3e78a3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_Slate
+    second: {fileID: 2100000, guid: f2debed896d62b148856a32323f7e26d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_Teal
+    second: {fileID: 2100000, guid: 1abf71b324d789940a873ee720c4c685, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_White
+    second: {fileID: 2100000, guid: f1aac1bec395d174aace9b1e910ce813, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

@@ -17,6 +17,7 @@ namespace TD.UI
             public BuildingData buildingData;
             public string label;
             public int cost;
+            public Sprite icon;
         }
 
         [Header("References")]
@@ -31,6 +32,9 @@ namespace TD.UI
         [SerializeField] private BuildingData[] availableBuildings;
         [SerializeField] private Button[] buildButtons;
         [SerializeField] private TMP_Text[] buildButtonLabels;
+        [SerializeField] private Image[] buildButtonIcons;
+        [SerializeField] private Sprite[] towerIcons;
+        [SerializeField] private Sprite[] buildingIcons;
 
         [Header("Manage Buttons")]
         [SerializeField] private TMP_Text towerInfoText;
@@ -264,6 +268,11 @@ namespace TD.UI
                     {
                         buildButtonLabels[i].text = $"{opt.label}\n{opt.cost}g";
                     }
+                    if (buildButtonIcons != null && i < buildButtonIcons.Length && buildButtonIcons[i] != null)
+                    {
+                        buildButtonIcons[i].enabled = opt.icon != null;
+                        buildButtonIcons[i].sprite = opt.icon;
+                    }
                 }
             }
             else
@@ -285,8 +294,9 @@ namespace TD.UI
                     activeOptions.Add(new BuildOption
                     {
                         towerData = td,
-                        label = td.towerName,
-                        cost = td.GetLevel(0).cost
+                        label = LocalizationManager.Get("tower." + td.towerName, td.towerName),
+                        cost = td.GetLevel(0).cost,
+                        icon = towerIcons != null && i < towerIcons.Length ? towerIcons[i] : null
                     });
                 }
             }
@@ -300,8 +310,9 @@ namespace TD.UI
                     activeOptions.Add(new BuildOption
                     {
                         buildingData = bd,
-                        label = bd.buildingName,
-                        cost = bd.buildCost
+                        label = LocalizationManager.Get("bld." + bd.buildingName, bd.buildingName),
+                        cost = bd.buildCost,
+                        icon = buildingIcons != null && i < buildingIcons.Length ? buildingIcons[i] : null
                     });
                 }
             }
@@ -368,18 +379,18 @@ namespace TD.UI
                 if (canUpgrade)
                 {
                     upgradeButton.interactable = currentGold >= upCost;
-                    upgradeButtonLabel.text = $"Upgrade\n{upCost}g";
+                    upgradeButtonLabel.text = $"{LocalizationManager.Get("build.upgrade", "UPGRADE")}\n{upCost}g";
                 }
                 else
                 {
                     upgradeButton.interactable = false;
-                    upgradeButtonLabel.text = "MAX";
+                    upgradeButtonLabel.text = LocalizationManager.Get("build.max", "MAX");
                 }
             }
 
             if (sellButtonLabel != null)
             {
-                sellButtonLabel.text = $"Sell\n+{currentSlot.GetSellValue()}g";
+                sellButtonLabel.text = $"{LocalizationManager.Get("build.sell", "SELL")}\n+{currentSlot.GetSellValue()}g";
             }
         }
     }

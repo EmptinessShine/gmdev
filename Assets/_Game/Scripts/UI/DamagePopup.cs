@@ -1,3 +1,4 @@
+using TD.Core;
 using TMPro;
 using UnityEngine;
 
@@ -20,7 +21,7 @@ namespace TD.UI
             if (prefab == null) return;
 
             Vector3 offset = new Vector3(Random.Range(-0.25f, 0.25f), 0f, Random.Range(-0.25f, 0.25f));
-            DamagePopup popup = Instantiate(prefab, worldPos + offset, Quaternion.identity);
+            DamagePopup popup = PrefabPoolManager.Spawn(prefab, worldPos + offset, Quaternion.identity);
             popup.Setup(damage, wasReduced);
         }
 
@@ -32,6 +33,7 @@ namespace TD.UI
         private void Setup(float damage, bool wasReduced)
         {
             if (tmp == null) tmp = GetComponent<TextMeshPro>();
+            elapsed = 0f;
             tmp.text = Mathf.Max(1, Mathf.RoundToInt(damage)).ToString();
             startColor = wasReduced ? reducedColor : normalColor;
             tmp.color = startColor;
@@ -55,7 +57,7 @@ namespace TD.UI
 
             if (elapsed >= lifetime)
             {
-                Destroy(gameObject);
+                PrefabPoolManager.Despawn(gameObject);
             }
         }
     }
