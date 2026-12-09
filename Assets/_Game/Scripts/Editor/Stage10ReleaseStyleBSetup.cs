@@ -667,10 +667,7 @@ namespace TD.Editor
             StyleButton(safe.Find("UpgradePreviewModal/Card/CancelButton"), sp.btnRed, boldFont, "menu.cancel", Color.white, maxFont: 24f);
 
             Transform pauseBox = canvas.transform.Find("PausePanel/Box");
-            LayoutModalBox(pauseBox, sp.panelDark);
-            StyleModalButton(pauseBox?.Find("ResumeButton"), sp.btnGreen, boldFont, "pause.resume", Color.white, 45f);
-            StyleModalButton(pauseBox?.Find("RestartButton"), sp.btnGold, boldFont, "pause.restart", Color.black, -40f);
-            StyleModalButton(pauseBox?.Find("MenuButton"), sp.btnRed, boldFont, "pause.menu", Color.white, -125f);
+            LayoutPauseModal(pauseBox, sp, boldFont);
 
             Transform winBox = canvas.transform.Find("WinPanel/Box");
             LayoutModalBox(winBox, sp.panelDark);
@@ -844,15 +841,105 @@ namespace TD.Editor
             }
         }
 
-        private static void StyleModalButton(Transform btnTf, Sprite sprite, TMP_FontAsset font, string locKey, Color textColor, float yPos)
+        private static void LayoutPauseModal(Transform pauseBox, StyleBSprites sp, TMP_FontAsset boldFont)
+        {
+            if (pauseBox == null) return;
+            StylePanel(pauseBox, sp.panelDark, 1.6f);
+
+            RectTransform brt = pauseBox.GetComponent<RectTransform>();
+            brt.anchorMin = new Vector2(0.5f, 0.5f);
+            brt.anchorMax = new Vector2(0.5f, 0.5f);
+            brt.pivot = new Vector2(0.5f, 0.5f);
+            brt.anchoredPosition = new Vector2(0f, 15f);
+            brt.sizeDelta = new Vector2(640f, 620f);
+
+            Transform title = pauseBox.Find("Title") ?? pauseBox.Find("TitleText");
+            if (title != null && title.TryGetComponent<RectTransform>(out var trt))
+            {
+                trt.anchorMin = new Vector2(0f, 1f);
+                trt.anchorMax = new Vector2(1f, 1f);
+                trt.pivot = new Vector2(0.5f, 1f);
+                trt.anchoredPosition = new Vector2(0f, -18f);
+                trt.sizeDelta = new Vector2(-40f, 56f);
+                if (title.TryGetComponent<TMP_Text>(out var titleTmp))
+                {
+                    if (boldFont != null) titleTmp.font = boldFont;
+                    AttachLocalized(titleTmp, "pause.title");
+                }
+            }
+
+            Transform audioSliders = pauseBox.Find("AudioSliders");
+            if (audioSliders != null)
+            {
+                if (audioSliders.TryGetComponent<RectTransform>(out var art))
+                {
+                    art.anchorMin = Vector2.zero;
+                    art.anchorMax = Vector2.one;
+                    art.offsetMin = Vector2.zero;
+                    art.offsetMax = Vector2.zero;
+                }
+
+                LayoutPauseSliderRow(audioSliders, "Master", "settings.master", 170f, boldFont);
+                LayoutPauseSliderRow(audioSliders, "Music", "settings.music", 112f, boldFont);
+                LayoutPauseSliderRow(audioSliders, "SFX", "settings.sfx", 54f, boldFont);
+            }
+
+            Transform resumeBtnTf = pauseBox.Find("PrimaryButton") ?? pauseBox.Find("ResumeButton");
+            StyleModalButton(resumeBtnTf, sp.btnGreen, boldFont, "pause.resume", Color.white, -48f, 380f, 64f);
+            StyleModalButton(pauseBox.Find("RestartButton"), sp.btnGold, boldFont, "pause.restart", Color.black, -126f, 380f, 64f);
+            StyleModalButton(pauseBox.Find("MenuButton"), sp.btnRed, boldFont, "pause.menu", Color.white, -204f, 380f, 64f);
+        }
+
+        private static void LayoutPauseSliderRow(Transform audioSliders, string prefix, string locKey, float yPos, TMP_FontAsset boldFont)
+        {
+            Transform labelTf = audioSliders.Find($"{prefix}Label");
+            if (labelTf != null && labelTf.TryGetComponent<RectTransform>(out var lrt))
+            {
+                lrt.anchorMin = new Vector2(0.5f, 0.5f);
+                lrt.anchorMax = new Vector2(0.5f, 0.5f);
+                lrt.offsetMin = new Vector2(-275f, yPos - 20f);
+                lrt.offsetMax = new Vector2(-135f, yPos + 20f);
+                if (labelTf.TryGetComponent<TMP_Text>(out var labelTmp))
+                {
+                    if (boldFont != null) labelTmp.font = boldFont;
+                    AttachLocalized(labelTmp, locKey);
+                }
+            }
+
+            Transform sliderTf = audioSliders.Find($"{prefix}Slider");
+            if (sliderTf != null && sliderTf.TryGetComponent<RectTransform>(out var srt))
+            {
+                srt.anchorMin = new Vector2(0.5f, 0.5f);
+                srt.anchorMax = new Vector2(0.5f, 0.5f);
+                srt.pivot = new Vector2(0.5f, 0.5f);
+                srt.anchoredPosition = new Vector2(20f, yPos);
+                srt.sizeDelta = new Vector2(270f, 32f);
+            }
+
+            Transform valueTf = audioSliders.Find($"{prefix}Value");
+            if (valueTf != null && valueTf.TryGetComponent<RectTransform>(out var vrt))
+            {
+                vrt.anchorMin = new Vector2(0.5f, 0.5f);
+                vrt.anchorMax = new Vector2(0.5f, 0.5f);
+                vrt.offsetMin = new Vector2(175f, yPos - 20f);
+                vrt.offsetMax = new Vector2(275f, yPos + 20f);
+                if (valueTf.TryGetComponent<TMP_Text>(out var valTmp) && boldFont != null)
+                {
+                    valTmp.font = boldFont;
+                }
+            }
+        }
+
+        private static void StyleModalButton(Transform btnTf, Sprite sprite, TMP_FontAsset font, string locKey, Color textColor, float yPos, float width = 340f, float height = 70f)
         {
             if (btnTf == null) return;
             StyleButton(btnTf, sprite, font, locKey, textColor, maxFont: 24f);
             RectTransform rt = btnTf.GetComponent<RectTransform>();
             rt.anchorMin = new Vector2(0.5f, 0.5f);
             rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
             rt.anchoredPosition = new Vector2(0f, yPos);
-            rt.sizeDelta = new Vector2(340f, 70f);
+            rt.sizeDelta = new Vector2(width, height);
         }
 
         private static void StyleButton(

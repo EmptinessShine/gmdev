@@ -175,6 +175,7 @@ namespace TD.UI
             UpdateScore(gm.Score);
             UpdateEnemies(gm.RemainingEnemies);
             UpdateWave(gm.CurrentWave, gm.TotalWaves);
+            ConfigurePausePanelLayout();
             UpdateStatePanels(gm.State);
         }
 
@@ -359,6 +360,160 @@ namespace TD.UI
             {
                 nextLevelButton.gameObject.SetActive(state == GameState.Won && gm.HasNextLevel);
             }
+        }
+
+        private void ConfigurePausePanelLayout()
+        {
+            if (pausePanel == null) return;
+            Transform pauseBox = pausePanel.transform.Find("Box");
+            if (pauseBox == null) return;
+
+            if (pauseBox.TryGetComponent<RectTransform>(out RectTransform brt))
+            {
+                brt.anchorMin = new Vector2(0.5f, 0.5f);
+                brt.anchorMax = new Vector2(0.5f, 0.5f);
+                brt.pivot = new Vector2(0.5f, 0.5f);
+                brt.anchoredPosition = new Vector2(0f, 15f);
+                brt.sizeDelta = new Vector2(640f, 620f);
+            }
+
+            Transform titleTf = pauseBox.Find("Title") ?? pauseBox.Find("TitleText");
+            if (titleTf != null && titleTf.TryGetComponent<RectTransform>(out RectTransform trt))
+            {
+                trt.anchorMin = new Vector2(0f, 1f);
+                trt.anchorMax = new Vector2(1f, 1f);
+                trt.pivot = new Vector2(0.5f, 1f);
+                trt.anchoredPosition = new Vector2(0f, -18f);
+                trt.sizeDelta = new Vector2(-40f, 56f);
+
+                if (titleTf.TryGetComponent<TMP_Text>(out TMP_Text titleTmp))
+                {
+                    EnsureLocalizedKey(titleTmp, "pause.title");
+                }
+            }
+
+            Transform audioSliders = pauseBox.Find("AudioSliders");
+            if (audioSliders != null)
+            {
+                if (audioSliders.TryGetComponent<RectTransform>(out RectTransform art))
+                {
+                    art.anchorMin = Vector2.zero;
+                    art.anchorMax = Vector2.one;
+                    art.offsetMin = Vector2.zero;
+                    art.offsetMax = Vector2.zero;
+                }
+
+                PositionPauseSliderRow(audioSliders, "Master", "settings.master", 170f);
+                PositionPauseSliderRow(audioSliders, "Music", "settings.music", 112f);
+                PositionPauseSliderRow(audioSliders, "SFX", "settings.sfx", 54f);
+            }
+
+            Button resolvedResume = resumeButton;
+            if (resolvedResume == null)
+            {
+                Transform resumeTf = pauseBox.Find("PrimaryButton") ?? pauseBox.Find("ResumeButton");
+                if (resumeTf != null) resolvedResume = resumeTf.GetComponent<Button>();
+            }
+
+            PositionPauseButton(resolvedResume, "pause.resume", -48f, styleAsResume: true);
+            PositionPauseButton(pauseRestartButton, "pause.restart", -126f, styleAsResume: false);
+            PositionPauseButton(pauseMenuButton, "pause.menu", -204f, styleAsResume: false);
+        }
+
+        private static void PositionPauseSliderRow(Transform audioSliders, string prefix, string locKey, float yPos)
+        {
+            Transform labelTf = audioSliders.Find($"{prefix}Label");
+            if (labelTf != null && labelTf.TryGetComponent<RectTransform>(out RectTransform lrt))
+            {
+                lrt.anchorMin = new Vector2(0.5f, 0.5f);
+                lrt.anchorMax = new Vector2(0.5f, 0.5f);
+                lrt.offsetMin = new Vector2(-275f, yPos - 20f);
+                lrt.offsetMax = new Vector2(-135f, yPos + 20f);
+
+                if (labelTf.TryGetComponent<TMP_Text>(out TMP_Text labelTmp))
+                {
+                    EnsureLocalizedKey(labelTmp, locKey);
+                }
+            }
+
+            Transform sliderTf = audioSliders.Find($"{prefix}Slider");
+            if (sliderTf != null && sliderTf.TryGetComponent<RectTransform>(out RectTransform srt))
+            {
+                srt.anchorMin = new Vector2(0.5f, 0.5f);
+                srt.anchorMax = new Vector2(0.5f, 0.5f);
+                srt.pivot = new Vector2(0.5f, 0.5f);
+                srt.anchoredPosition = new Vector2(20f, yPos);
+                srt.sizeDelta = new Vector2(270f, 32f);
+            }
+
+            Transform valueTf = audioSliders.Find($"{prefix}Value");
+            if (valueTf != null && valueTf.TryGetComponent<RectTransform>(out RectTransform vrt))
+            {
+                vrt.anchorMin = new Vector2(0.5f, 0.5f);
+                vrt.anchorMax = new Vector2(0.5f, 0.5f);
+                vrt.offsetMin = new Vector2(175f, yPos - 20f);
+                vrt.offsetMax = new Vector2(275f, yPos + 20f);
+            }
+        }
+
+        private void PositionPauseButton(Button btn, string locKey, float yPos, bool styleAsResume)
+        {
+            if (btn == null) return;
+            if (styleAsResume)
+            {
+                btn.gameObject.SetActive(true);
+                btn.transform.SetAsLastSibling();
+            }
+
+            if (btn.TryGetComponent<RectTransform>(out RectTransform rt))
+            {
+                rt.anchorMin = new Vector2(0.5f, 0.5f);
+                rt.anchorMax = new Vector2(0.5f, 0.5f);
+                rt.pivot = new Vector2(0.5f, 0.5f);
+                rt.anchoredPosition = new Vector2(0f, yPos);
+                rt.sizeDelta = new Vector2(380f, 64f);
+            }
+
+            if (styleAsResume && btn.TryGetComponent<Image>(out Image btnImg) && btnImg.sprite == null)
+            {
+                Image templateImg = pauseRestartButton != null ? pauseRestartButton.GetComponent<Image>() : null;
+                if (templateImg != null && templateImg.sprite != null)
+                {
+                    btnImg.sprite = templateImg.sprite;
+                    btnImg.type = Image.Type.Sliced;
+                    btnImg.pixelsPerUnitMultiplier = templateImg.pixelsPerUnitMultiplier;
+                }
+                btnImg.color = new Color(0.18f, 0.68f, 0.34f, 1f);
+            }
+
+            TMP_Text lbl = btn.GetComponentInChildren<TMP_Text>(true);
+            if (lbl != null)
+            {
+                if (styleAsResume)
+                {
+                    lbl.color = Color.white;
+                    lbl.enableAutoSizing = true;
+                    lbl.fontSizeMin = 13f;
+                    lbl.fontSizeMax = 24f;
+                    lbl.alignment = TextAlignmentOptions.Center;
+
+                    TMP_Text templateLbl = pauseRestartButton != null ? pauseRestartButton.GetComponentInChildren<TMP_Text>(true) : null;
+                    if (templateLbl != null && templateLbl.font != null)
+                    {
+                        lbl.font = templateLbl.font;
+                    }
+                }
+                EnsureLocalizedKey(lbl, locKey);
+            }
+        }
+
+        private static void EnsureLocalizedKey(TMP_Text tmp, string key)
+        {
+            if (tmp == null || string.IsNullOrEmpty(key)) return;
+            tmp.text = LocalizationManager.Get(key, tmp.text);
+            LocalizedText lt = tmp.GetComponent<LocalizedText>();
+            if (lt == null) lt = tmp.gameObject.AddComponent<LocalizedText>();
+            lt.SetKey(key);
         }
     }
 }
